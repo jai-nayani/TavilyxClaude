@@ -1,6 +1,6 @@
 {
-  "origin": "manual",
-  "compiled_at": "2026-12-12T18:30:00Z",
+  "origin": "list",
+  "compiled_at": "2026-12-12T18:37:17Z",
   "events": [
     {
       "id": "foodees",
@@ -29,5 +29,6 @@
       "event_url": "https://www.eventeny.com/events/2026-durham-foodie-fare-25993/",
       "application_url": "https://www.eventeny.com/events/vendor/?id=40701"
     }
-  ]
+  ],
+  "list_file": "lists/Triangle food truck vendor events.md"
 }
