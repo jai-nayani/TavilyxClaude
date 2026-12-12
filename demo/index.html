@@ -204,6 +204,16 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
 .spot.bad { background:var(--error-c); color:var(--on-error-c); }
 .spot .ms { font-size:36px; }
 
+/* Skeleton: shown only while a real lookup runs */
+.sk { display:block; border-radius:var(--r-s); background:linear-gradient(90deg,var(--surface-c-high) 25%,var(--surface-c-low) 40%,var(--surface-c-high) 60%); background-size:300% 100%; animation:sk 1.6s linear infinite; }
+@keyframes sk { from { background-position:100% 0; } to { background-position:-50% 0; } }
+.sk.line { height:14px; } .sk.big { height:36px; width:55%; } .sk.chipw { height:32px; width:120px; }
+.sk.box { width:40px; height:40px; flex:none; }
+.loadmsg { display:flex; align-items:center; gap:8px; }
+.tab .badge { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; margin-left:6px; border-radius:var(--r-full); background:var(--surface-c-high); color:var(--on-surface); font:600 12px/1 var(--font); vertical-align:middle; }
+.tab md-circular-progress { --md-circular-progress-size:20px; margin-left:6px; vertical-align:middle; }
+md-circular-progress.sm { --md-circular-progress-size:20px; flex:none; }
+
 /* Snackbar */
 .snack { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:10; display:flex; align-items:center; gap:8px;
          min-height:48px; padding:4px 8px 4px 16px; border-radius:var(--r-xs); background:var(--inverse); color:var(--on-inverse); max-width:calc(100% - 32px);
@@ -226,7 +236,7 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
 <script>
 const $ = id => document.getElementById(id);
 const API = "";  // same origin as Flask
-const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null, media:{}, intel:{} };
+const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null, media:{}, intel:{}, saved:[], find:null };
 let timer = null, snackTimer = null;
 
 // ---------- helpers ----------
@@ -281,7 +291,7 @@ async function api(path, body, ms = 60000) {
 }
 
 // ---------- state ----------
-const DEFAULT = { cuisine: "Mexican food truck", length_ft: 20, main: "Taco plate", addon: "Lemonade",
+const DEFAULT = { location: "Raleigh-Durham Triangle, NC", cuisine: "Mexican food truck", length_ft: 20, main: "Taco plate", addon: "Lemonade",
                   main_count: 100, main_cents: 500, addon_count: 100, addon_cents: 200 };
 const plan = () => S.plan || DEFAULT;
 const nums = p => ({ main_count: p.main_count, main_cents: p.main_cents,
@@ -293,15 +303,17 @@ function numError(p) {
   if (p.addon && (p.addon_cents === null || p.addon_cents <= 0)) return "Enter a positive amount left per add-on, or clear its name.";
   return null;
 }
-const identity = p => JSON.stringify([p.cuisine, p.length_ft, p.main, p.addon]);
+const identity = p => JSON.stringify([p.location.toLowerCase(), p.cuisine, p.length_ft, p.main, p.addon]);
+// The saved list covers the Triangle. Another location starts from Tavily's search alone.
+const inTriangle = loc => /raleigh|durham|triangle|cary|chapel hill|wake|apex|morrisville|\brdu\b/i.test(loc);
 
 async function loadEvents() {
   const r = await api("/api/events");
   if (!r.ok) { S.loadErr = r.data.message || "Couldn't load events."; route(); return; }
-  S.loadErr = null; S.events = {}; S.order = [];
-  for (const e of r.data.events) { S.events[e.id] = e; S.order.push(e.id); }
+  S.loadErr = null; S.saved = [];
+  for (const e of r.data.events) { S.events[e.id] = e; S.saved.push(e.id); }
   S.meta = r.data; route();
-  S.order.forEach(loadMedia);
+  S.saved.forEach(loadMedia);
 }
 
 // Cover images come from each event's listing. A missing image keeps the placeholder.
@@ -338,7 +350,24 @@ async function loadIntel(id, refresh = false) {
 function runAll() {
   S.runSeq++; S.quoteSeq++; S.checks = {}; S.quotes = {}; S.failures = {}; S.undo = null; S.intel = {};
   const seq = S.runSeq;
+  S.order = inTriangle(plan().location) ? [...S.saved] : [];
   S.order.forEach(id => checkOne(id, seq));
+  findMore(seq);
+}
+
+// Tavily searches for more upcoming events near the location while the saved ones are checked.
+async function findMore(seq, refresh = false) {
+  const loc = plan().location;
+  S.find = { state: "loading" };
+  refreshView();
+  const r = await api("/api/discover", { location: loc, refresh }, 90000);
+  if (seq !== S.runSeq) return;
+  if (!r.ok) { S.find = { state: "err", message: r.data.message }; return refreshView(); }
+  const fresh = r.data.events.filter(e => !S.order.includes(e.id));
+  for (const e of fresh) { S.events[e.id] = { ...e, found: true }; S.order.push(e.id); }
+  S.find = { state: "ok", count: fresh.length, at: r.data.found_at };
+  refreshView();
+  fresh.forEach(e => { checkOne(e.id, seq); loadMedia(e.id); });
 }
 
 async function checkOne(id, seq, refresh = false) {
@@ -413,7 +442,7 @@ function viewForm() {
   $("barTitle").textContent = "TruckMath";
   const p = plan(), v = $("view"); v.className = "page";
   const status = S.loadErr ? el("p", { class: "b-m neg" }, S.loadErr + " ", el("a", { href: "#/", onclick: e => { e.preventDefault(); loadEvents(); }, text: "Retry" }))
-    : S.meta ? el("p", { class: "b-m var", text: `Checks ${S.order.length} upcoming Triangle events · list updated ${et(S.meta.compiled_at)}` })
+    : S.meta ? el("p", { class: "b-m var", text: `Tavily searches the web for upcoming events near you, then we check each one.` })
     : el("p", { class: "b-m var", text: "Loading events…" });
 
   const length = el("md-outlined-select", { id: "f-length", label: "Space needed (10 ft wide)" },
@@ -421,6 +450,7 @@ function viewForm() {
 
   const form = el("form", { class: "card form-grid", novalidate: true },
     el("div", {}, el("h2", { class: "t-m", text: "Your truck" }), el("p", { class: "b-m var", text: "Space includes your working area." })),
+    field("f-location", "Where do you sell?", p.location, { maxlength: "80", required: true, "supporting-text": "City or area. Tavily searches for events near it." }),
     field("f-cuisine", "Truck category", p.cuisine, { maxlength: "80", required: true }),
     length,
     el("div", { class: "item" },
@@ -455,10 +485,11 @@ function submitForm() {
   if (!S.meta) return;
   const g = id => $(id).value;
   const addon = g("f-addon").trim();
-  const p = { cuisine: g("f-cuisine").trim(), length_ft: Number(g("f-length") || 20), main: g("f-main").trim(), addon,
+  const p = { location: g("f-location").trim(), cuisine: g("f-cuisine").trim(), length_ft: Number(g("f-length") || 20), main: g("f-main").trim(), addon,
               main_count: whole(g("f-mainCount")), main_cents: cents(g("f-mainDollars")),
               addon_count: addon ? whole(g("f-addonCount")) : 0, addon_cents: addon ? cents(g("f-addonDollars")) : 0 };
-  const err = !p.cuisine || !p.main ? "Enter a truck category and a main item." : numError(p);
+  const err = p.location.length < 2 ? "Enter the city or area where you sell."
+    : !p.cuisine || !p.main ? "Enter a truck category and a main item." : numError(p);
   if (err) { $("f-err").textContent = err; return; }
   const same = S.plan && identity(S.plan) === identity(p);
   S.plan = p;
@@ -486,12 +517,45 @@ function renderList() {
   const box = $("list"); if (!box) return;
   const p = plan();
   const done = S.order.filter(id => S.checks[id] || S.failures[id]).length;
+  if (S.find?.state === "loading") {  // nothing is listed until the search is back
+    $("listStatus").textContent = `Tavily is searching the web for events near ${p.location}. About 30 seconds.`;
+    return box.replaceChildren(...[0, 1, 2].map(() => el("div", { class: "ev", "aria-busy": "true", "aria-disabled": "true" },
+      el("div", { class: "cover sk", style: "border-radius:0" }),
+      el("div", { class: "body" },
+        el("div", { class: "row" }, el("span", { class: "sk line", style: "width:45%" }), el("span", { class: "sk chipw" })),
+        el("span", { class: "sk line", style: "width:75%;height:20px" }),
+        el("span", { class: "sk big" }),
+        el("span", { class: "sk line" }), el("span", { class: "sk line", style: "width:60%" })))));
+  }
   $("listStatus").textContent = done < S.order.length
-    ? `Reading ${S.order.length} vendor applications · ${done} of ${S.order.length} done`
-    : `${cap(p.cuisine)} · 10 × ${p.length_ft} ft · ${p.main_count} ${plural(p.main_count, p.main.toLowerCase())} at ${money(p.main_cents)}`;
+    ? `Near ${p.location} · ${S.order.length} ${plural(S.order.length, "event")} found · reading vendor applications, ${done} of ${S.order.length} done`
+    : `Near ${p.location} · ${S.order.length} ${plural(S.order.length, "event")} found and checked`;
   const ids = [...S.order].sort((a, b) => { const x = rankKey(a), y = rankKey(b); return x[0] - y[0] || x[1] - y[1]; });
-  box.replaceChildren(...ids.map(eventCard));
+  box.replaceChildren(...[...ids.map(eventCard), finderCard()].filter(Boolean));
 }
+
+// The last card on the page reports the live search: running, failed, or what it found.
+function finderCard() {
+  const f = S.find, p = plan(), none = !S.order.length;
+  if (!f) return null;
+  if (f.state === "loading") return null;
+  if (f.state === "err") return el("section", { class: "card state" },
+    el("div", { class: "spot bad" }, icon("travel_explore")),
+    el("h2", { class: "t-m", text: none ? "The event search failed" : "The live search failed, so this list may be short" }),
+    el("p", { class: "b-m var", text: f.message || "Something went wrong." }),
+    el("md-text-button", { onclick: () => findMore(S.runSeq, true) }, "Search again"));
+  if (none) return el("section", { class: "card state", style: "grid-column:1 / -1" },
+    el("div", { class: "spot" }, icon("travel_explore")),
+    el("h2", { class: "t-l", text: `No events found near ${p.location}` }),
+    el("p", { class: "b-m var", text: "We only list upcoming events with a vendor application online. Try a nearby city or a wider area." }),
+    el("md-filled-button", { onclick: () => go("#/") }, "Change location"));
+  return el("section", { class: "card state" },
+    el("div", { class: "spot" }, icon("travel_explore")),
+    el("h2", { class: "t-m", text: "That's every event we found" }),
+    el("p", { class: "b-m var", text: "Only upcoming events with a vendor application online are listed. Coverage is not complete." }),
+    el("md-text-button", { onclick: () => findMore(S.runSeq, true) }, "Search again"));
+}
+const where = e => `${e.city} · ${dates(e)}`;
 
 function eventCard(id) {
   const e = S.events[id], c = S.checks[id], f = S.failures[id], q = S.quotes[id]?.q, p = plan();
@@ -510,12 +574,21 @@ function eventCard(id) {
                               : `Your plan covers the ${money(c.fee_cents)} space fee.`;
     } else line = S.quotes[id]?.err || "Working out the figures…";
   }
+  if (!ready) return el("div", { class: "ev", "aria-busy": "true", "aria-disabled": "true" },
+    cover(id, ""),
+    el("div", { class: "body" },
+      el("div", { class: "row" }, el("span", { class: "b-m var", text: where(e) }), el("span", { class: "sk chipw" })),
+      el("h2", { class: "t-m", text: e.name }),
+      el("span", { class: "sk big" }),
+      el("span", { class: "sk line" }), el("span", { class: "sk line", style: "width:70%" }),
+      el("p", { class: "b-m var loadmsg" }, el("md-circular-progress", { class: "sm", indeterminate: true, "aria-hidden": "true" }),
+        "Reading the organizer's vendor application. About 25 seconds.")));
   return el("button", { type: "button", class: "ev", "aria-disabled": String(!ready),
                         onclick: () => ready && go("#/event/" + encodeURIComponent(id)) },
     cover(id, ""),
     !ready ? el("md-linear-progress", { indeterminate: true, "aria-label": "Checking " + e.name }) : null,
     el("div", { class: "body" },
-      el("div", { class: "row" }, el("span", { class: "b-m var", text: `${e.city} · ${dates(e)}` }), chip),
+      el("div", { class: "row" }, el("span", { class: "b-m var", text: where(e) }), chip),
       el("h2", { class: "t-m", text: e.name }),
       big,
       el("div", { class: "row" }, el("p", { class: "b-m var", text: line }), ready ? el("span", { class: "go" }, icon("chevron_right")) : null)));
@@ -541,7 +614,7 @@ function viewDetail(id) {
           el("p", { class: "b-m var", text: `${e.city} · ${dates(e)}` }),
           el("p", { class: "b-m var", id: "d-status" }),
           el("div", { class: "links" },
-            el("md-text-button", { href: e.event_url, target: "_blank" }, "Event listing"),
+            e.event_url !== e.application_url ? el("md-text-button", { href: e.event_url, target: "_blank" }, "Event listing") : null,
             el("md-text-button", { href: e.application_url, target: "_blank" }, "Vendor application"))))),
     el("section", { class: "card inputs" },
       el("div", {}, el("h2", { class: "t-m", text: "Your inputs" }),
@@ -571,6 +644,16 @@ const TABS = [["decision", "Decision"], ["competition", "Competition"], ["visit"
 function syncTabs(tab) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
 }
+function tabBadges(id) {
+  const it = S.intel[id], w = clashWords(id);
+  document.querySelectorAll(".tab").forEach(b => {
+    if (b.dataset.tab === "decision") return;
+    b.querySelector(".badge, md-circular-progress")?.remove();
+    if (!it || it.state === "loading") b.append(el("md-circular-progress", { indeterminate: true, "aria-label": "Loading" }));
+    else if (it.state === "ok" && b.dataset.tab === "competition" && w.pool.length)
+      b.append(el("span", { class: "badge", "aria-label": `${w.direct} of ${w.pool.length} sell food like yours`, text: String(w.direct) }));
+  });
+}
 
 function onNumInput() {
   const p = S.plan, g = id => $(id)?.value;
@@ -595,6 +678,7 @@ function renderDecision(id, numErr) {
   const st = $("d-status");
   if (st) st.textContent = c ? `Checked ${et(c.checked_at)}${c.mode === "saved" ? " · Saved check" : ""}` : "";
   const tab = current().tab;
+  tabBadges(id);
   if (tab === "competition") return box.replaceChildren(...competitionTab(id));
   if (tab === "visit") return box.replaceChildren(...visitTab(id));
 
@@ -609,10 +693,10 @@ function renderDecision(id, numErr) {
     return;
   }
   if (!c) {
-    box.replaceChildren(el("section", { class: "card state span" },
-      el("md-linear-progress", { indeterminate: true, "aria-label": "Checking" }),
-      el("h2", { class: "t-l", text: "Checking the organizer's application…" }),
-      el("p", { class: "b-m var", text: "This takes about 25 seconds." })));
+    box.replaceChildren(el("section", { class: "card span", "aria-busy": "true" },
+      el("h2", { class: "t-m", text: "Checking the organizer's application" }),
+      el("p", { class: "b-m var loadmsg" }, el("md-circular-progress", { class: "sm", indeterminate: true, "aria-hidden": "true" }), "This takes about 25 seconds."),
+      el("span", { class: "sk big" }), el("span", { class: "sk line" }), el("span", { class: "sk line", style: "width:70%" })));
     return;
   }
 
@@ -732,10 +816,12 @@ function retry(id) { checkOne(id, S.runSeq, true); }
 const tabUrl = (id, tab) => "#/event/" + encodeURIComponent(id) + "/" + tab;
 function intelState(id, what) {
   const it = S.intel[id];
-  if (!it || it.state === "loading") return el("section", { class: "card state span" },
-    el("md-linear-progress", { indeterminate: true, "aria-label": "Searching" }),
-    el("h2", { class: "t-l", text: `Searching the web for ${what}…` }),
-    el("p", { class: "b-m var", text: "Tavily reads the event's pages. This takes about 20 seconds." }));
+  if (!it || it.state === "loading") return el("section", { class: "card span", "aria-busy": "true" },
+    el("h2", { class: "t-m", text: `Searching the web for ${what}` }),
+    el("p", { class: "b-m var loadmsg" }, el("md-circular-progress", { class: "sm", indeterminate: true, "aria-hidden": "true" }),
+      "Tavily is reading the event's pages. About 20 seconds. You can keep using the other tabs."),
+    el("ul", { class: "rows" }, ...[60, 45, 70, 50].map(w => el("li", {}, el("span", { class: "sk box" }),
+      el("span", { class: "grow", style: "display:grid;gap:8px" }, el("span", { class: "sk line", style: `width:${w}%` }), el("span", { class: "sk line", style: `width:${w - 20}%` }))))));
   if (it.state === "err") return el("section", { class: "card state span" },
     el("div", { class: "spot bad" }, icon("error")),
     el("h2", { class: "t-l", text: `We couldn't look up ${what}` }),
