@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TruckMath · Will my menu cover the space fee?</title>
+<title>TruckMath · Which events fit my truck?</title>
 <style>
   :root { --navy:#13233f; --muted:#5a6880; --line:#dfe4ec; --teal:#0f7c78; --teal-d:#0b5f5c;
           --amber:#9a5b00; --amber-bg:#fff6e5; --red:#a3271b; --red-bg:#fdecea; --green:#1d6b3a; --green-bg:#e9f6ee; }
@@ -60,21 +60,29 @@
   .spinner { display:inline-block; width:16px; height:16px; border:3px solid #cfe5e3; border-top-color:var(--teal); border-radius:50%; animation:spin 1s linear infinite; vertical-align:-3px; margin-right:8px; }
   @keyframes spin { to { transform:rotate(360deg); } }
   .err { color:var(--red); font-size:13px; min-height:18px; margin-top:4px; }
+  .cards { display:grid; gap:10px; margin-bottom:6px; }
+  .card { display:grid; grid-template-columns:1fr auto; gap:4px 14px; align-items:center; text-align:left; width:100%;
+          border:1px solid var(--line); border-left:6px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff; color:var(--navy); font-weight:400; }
+  .card:hover { border-color:#b9c2d0; }
+  .card.sel { box-shadow:0 0 0 3px #8fd3cf; }
+  .card.s-conditional { border-left-color:var(--green); } .card.s-change_menu, .card.s-verify { border-left-color:#e0a22b; }
+  .card.s-blocked, .card.s-error { border-left-color:var(--red); }
+  .card .name { font-weight:700; font-size:17px; } .card .when { font-size:13px; color:var(--muted); }
+  .card .num { font-size:18px; font-weight:800; text-align:right; white-space:nowrap; }
+  .card .line { grid-column:1 / -1; font-size:14px; color:var(--muted); }
+  #detail { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
+  #detail:empty { display:none; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Will my menu cover the event fee?</h1>
-  <p>For Triangle food truck owners: check an event's vendor rules against your menu before you apply.</p>
+  <h1>Which Triangle events fit my truck?</h1>
+  <p>Describe your truck and menu once. We read each organizer's vendor rules and show where your menu covers the space fee.</p>
 </header>
 <main>
   <section class="pane" aria-labelledby="biz">
-    <h2 id="biz">Your business</h2>
+    <h2 id="biz">Your truck</h2>
     <form id="form" novalidate>
-      <label for="event">Event</label>
-      <select id="event" class="recheck" required></select>
-      <div class="meta" id="eventMeta"></div>
-
       <label for="cuisine">Truck category</label>
       <input id="cuisine" class="recheck" maxlength="80" value="Mexican food truck" required>
 
@@ -88,7 +96,7 @@
         <legend>Main item</legend>
         <div class="row">
           <div><label for="main">Name</label><input id="main" class="recheck" maxlength="80" value="Taco plate" required></div>
-          <div><label for="mainCount">Sold <span class="hint">whole event</span></label><input id="mainCount" class="num" inputmode="numeric" value="100"></div>
+          <div><label for="mainCount">Sold <span class="hint">per event</span></label><input id="mainCount" class="num" inputmode="numeric" value="100"></div>
           <div><label for="mainDollars">$ left each</label><input id="mainDollars" class="num" inputmode="decimal" value="5.00"></div>
         </div>
       </fieldset>
@@ -96,26 +104,29 @@
         <legend>Add-on <span class="hint">(optional)</span></legend>
         <div class="row">
           <div><label for="addon">Name</label><input id="addon" class="recheck" maxlength="80" value="Lemonade"></div>
-          <div><label for="addonCount">Sold <span class="hint">whole event</span></label><input id="addonCount" class="num" inputmode="numeric" value="100"></div>
+          <div><label for="addonCount">Sold <span class="hint">per event</span></label><input id="addonCount" class="num" inputmode="numeric" value="100"></div>
           <div><label for="addonDollars">$ left each</label><input id="addonDollars" class="num" inputmode="decimal" value="2.00"></div>
         </div>
       </fieldset>
-      <p class="note">“$ left each” is what a sale leaves after ingredients, packaging and other per-sale costs. A $12 plate that costs $7 to make leaves $5.</p>
+      <p class="note">“$ left each” is what a sale leaves after ingredients, packaging and other per-sale costs. A $12 plate that costs $7 to make leaves $5. Counts are for the whole event, all days.</p>
       <div class="err" id="formErr" role="alert"></div>
-      <button type="submit" class="primary" id="checkBtn">Check my menu</button>
+      <button type="submit" class="primary" id="checkBtn">Find events for my truck</button>
+      <div class="meta" id="eventMeta"></div>
     </form>
   </section>
 
   <section class="pane" aria-labelledby="dec">
-    <h2 id="dec">Your decision</h2>
-    <div id="result" aria-live="polite"><p class="empty">Pick an event and click <b>Check my menu</b>.<br>We read the organizer's application and check your truck against it.</p></div>
+    <h2 id="dec">Events for your truck</h2>
+    <div id="result" aria-live="polite"><p class="empty">Describe your truck and click <b>Find events for my truck</b>.<br>We check it against every event's vendor application.</p></div>
   </section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 const API = "";  // same origin as Flask
-let events = {}, check = null, checkSeq = 0, quoteSeq = 0, timer = null, undoCount = null;
+let events = {}, order = [], checks = {}, quotes = {}, failures = {}, selected = null;
+let runSeq = 0, quoteSeq = 0, timer = null, undoCount = null;
+let check = null;  // the selected event's check, used by the detail view
 
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -130,8 +141,10 @@ const money = c => "$" + (Math.abs(c) / 100).toLocaleString("en-US", { minimumFr
 const signed = c => (c > 0 ? "+" : c < 0 ? "−" : "") + money(c);
 const balanceText = c => c < 0 ? [money(c) + " short", "short"] : c === 0 ? ["Space fee covered exactly", "ok"] : ["Covered · " + money(c) + " to spare", "ok"];
 const ymd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+const dates = e => e.start_date === e.end_date ? ymd(e.start_date) : ymd(e.start_date) + " – " + ymd(e.end_date);
 const et = iso => new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
 const plural = (n, word) => n === 1 ? word : (/(s|sh|ch|x)$/i.test(word) ? word + "es" : word + "s");
+const QUOTABLE = s => s === "change_menu" || s === "conditional";
 
 function cents(str) {
   const s = String(str).trim().replace(/^\$/, "");
@@ -143,7 +156,7 @@ const whole = s => /^\d+$/.test(String(s).trim()) ? Number(s) : null;
 
 async function api(path, body) {
   const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 40000);
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
   try {
     const r = await fetch(API + path, { ...opts, signal: ctl.signal });
     const data = await r.json().catch(() => ({ error: "bad_response", message: "The server sent an unreadable reply." }));
@@ -155,16 +168,10 @@ async function api(path, body) {
 
 async function loadEvents() {
   const r = await api("/api/events");
-  if (!r.ok) { $("eventMeta").textContent = "Couldn't load events. Reload to retry."; return; }
-  const sel = $("event");
-  for (const e of r.data.events) {
-    events[e.id] = e;
-    const dates = e.start_date === e.end_date ? ymd(e.start_date) : ymd(e.start_date) + " – " + ymd(e.end_date);
-    sel.append(el("option", { value: e.id, text: `${e.name} · ${e.city} · ${dates}` }));
-  }
-  sel.value = events.foodees ? "foodees" : sel.options[0]?.value;
-  const src = r.data.origin === "list" ? "Events found with Tavily List" : "Events entered manually";
-  $("eventMeta").textContent = `${src} · compiled ${et(r.data.compiled_at)}`;
+  if (!r.ok) { $("eventMeta").textContent = "Couldn't load events. Reload to retry."; $("checkBtn").disabled = true; return; }
+  for (const e of r.data.events) { events[e.id] = e; order.push(e.id); }
+  const src = r.data.origin === "list" ? "found with Tavily List" : "entered manually";
+  $("eventMeta").textContent = `Checks ${order.length} upcoming Raleigh and Durham events ${src} · ${et(r.data.compiled_at)}`;
 }
 
 function inputs() {
@@ -185,45 +192,94 @@ function syncAddonFields() {
 }
 
 function clearResult(msg) {
-  check = null; checkSeq++; quoteSeq++; undoCount = null;
+  runSeq++; quoteSeq++; checks = {}; quotes = {}; failures = {}; selected = null; check = null; undoCount = null;
   $("result").replaceChildren(el("p", { class: "empty", text: msg }));
 }
 
-async function runCheck(refresh = false) {
+// ---------- find events: one live check per event, in parallel ----------
+async function findEvents() {
   $("formErr").textContent = "";
   const cuisine = $("cuisine").value.trim(), main = $("main").value.trim();
   if (!cuisine || !main) { $("formErr").textContent = "Enter a truck category and a main item."; return; }
   const v = inputs(); if (v.error) { $("formErr").textContent = v.error; return; }
-  const seq = ++checkSeq; check = null; undoCount = null;
-  const btn = $("checkBtn"); btn.disabled = true;
-  $("result").replaceChildren(el("p", { class: "empty" }, el("span", { class: "spinner" }), "Checking the organizer's application…"));
+  clearResult("");
+  const seq = runSeq, btn = $("checkBtn"); btn.disabled = true;
+  $("result").replaceChildren(el("div", { class: "cards", id: "cards" }), el("div", { id: "detail" }));
+  renderCards();
   if (window.innerWidth < 760) $("result").scrollIntoView({ behavior: "smooth" });
-  const body = { event_id: $("event").value, cuisine, width_ft: 10, length_ft: Number($("length").value),
-                 main, addon: $("addon").value.trim() || null, refresh };
-  const r = await api("/api/check", body);
-  if (seq !== checkSeq) return;  // a field changed while we waited
-  btn.disabled = false;
-  if (!r.ok) return renderError(r.data);
-  check = r.data;
-  render();
-  if (["change_menu", "conditional"].includes(check.status)) quote();
+  const base = { cuisine, width_ft: 10, length_ft: Number($("length").value), main, addon: $("addon").value.trim() || null };
+  await Promise.all(order.map(id => checkOne(id, base, seq)));
+  if (seq === runSeq) btn.disabled = false;
 }
 
-async function quote() {
-  if (!check) return;
-  const v = inputs();
-  const q = $("quote");
-  if (v.error) { if (q) q.replaceChildren(el("p", { class: "err", text: v.error })); return; }
-  const seq = ++quoteSeq;
-  const r = await api("/api/quote", { check_id: check.check_id, ...v });
-  if (seq !== quoteSeq || !check) return;
-  if (!r.ok) {
-    if (r.status === 404) return clearResult("This check expired. Click Check my menu again.");
-    return $("quote")?.replaceChildren(el("p", { class: "err", text: r.data.message }));
-  }
-  renderQuote(r.data, v);
+async function checkOne(id, base, seq, refresh = false) {
+  delete checks[id]; delete quotes[id]; delete failures[id];
+  if (seq === runSeq) renderCards();
+  const r = await api("/api/check", { ...base, event_id: id, refresh });
+  if (seq !== runSeq) return;  // inputs changed while we waited
+  if (!r.ok) failures[id] = r.data; else checks[id] = r.data;
+  if (r.ok && QUOTABLE(r.data.status)) await quoteOne(id, quoteSeq);
+  if (seq !== runSeq) return;
+  renderCards();
+  if (selected === id) renderDetail();
 }
 
+async function quoteOne(id, qseq) {
+  const v = inputs(), c = checks[id];
+  if (v.error || !c) { delete quotes[id]; return v.error; }
+  const r = await api("/api/quote", { check_id: c.check_id, ...v });
+  if (qseq !== quoteSeq || checks[id] !== c) return;
+  if (r.ok) quotes[id] = { q: r.data, v };
+  else if (r.status === 404) { delete checks[id]; failures[id] = { message: "This check expired. Run it again." }; }
+  else { delete quotes[id]; return r.data.message; }
+}
+
+async function requoteAll() {
+  const qseq = ++quoteSeq;
+  const errs = await Promise.all(Object.keys(checks).filter(id => QUOTABLE(checks[id].status)).map(id => quoteOne(id, qseq)));
+  if (qseq !== quoteSeq) return;
+  renderCards();
+  if (selected) renderDetail(errs.find(Boolean));
+}
+
+// ---------- ranked cards ----------
+const RANK = { conditional: 0, change_menu: 1, verify: 2, blocked: 3 };
+function rankKey(id) {
+  if (failures[id]) return [5, 0];
+  const c = checks[id]; if (!c) return [4, 0];
+  return [RANK[c.status], quotes[id] ? -quotes[id].q.adjusted_cents : 0];
+}
+
+function cardSummary(id) {
+  const c = checks[id], f = failures[id], addonName = $("addon").value.trim().toLowerCase();
+  if (f) return ["error", "Couldn't check", f.message || "Retry or open the application."];
+  if (!c) return ["pending", el("span", {}, el("span", { class: "spinner" })), "Reading the vendor application…"];
+  const q = quotes[id]?.q;
+  if (c.status === "blocked") return ["blocked", "Not allowed", c.reason];
+  if (c.status === "verify") return ["verify", "Confirm first", "Fee or rules need the organizer's confirmation."];
+  const num = q ? balanceText(q.adjusted_cents)[0] : "…";
+  const line = c.status === "change_menu"
+    ? `Change the menu: drop ${addonName}.` + (q && q.extra_main ? ` Needs ${q.extra_main} more ${plural(q.extra_main, $("main").value.trim().toLowerCase())}.` : "")
+    : "Looks possible, pending approval." + (q && q.removed_cents ? ` ${addonName[0]?.toUpperCase() + addonName.slice(1)} left out until confirmed.` : "");
+  return [c.status, num, line];
+}
+
+function renderCards() {
+  const box = $("cards"); if (!box) return;
+  const ids = [...order].sort((a, b) => { const x = rankKey(a), y = rankKey(b); return x[0] - y[0] || x[1] - y[1]; });
+  box.replaceChildren(...ids.map(id => {
+    const e = events[id], [s, num, line] = cardSummary(id);
+    const numEl = typeof num === "string" ? el("span", { class: "num " + (s === "blocked" || s === "error" ? "short" : /short/.test(num) ? "short" : /Covered|covered/.test(num) ? "ok" : ""), text: num }) : el("span", { class: "num" }, num);
+    return el("button", { type: "button", class: `card s-${s}${selected === id ? " sel" : ""}`, "aria-pressed": String(selected === id),
+                          onclick: () => { if (checks[id] || failures[id]) { selected = id; undoCount = null; renderCards(); renderDetail(); } } },
+      el("span", {}, el("span", { class: "name", text: e.name }), el("br"), el("span", { class: "when", text: `${e.city} · ${dates(e)}` })),
+      numEl, el("span", { class: "line", text: line }));
+  }));
+  const done = order.filter(id => checks[id] || failures[id]).length;
+  if (done === order.length && !selected && !$("pickHint")) $("detail").replaceChildren(el("p", { class: "meta", id: "pickHint", text: "Pick an event to see why, the organizer's rule, and how many plates you need." }));
+}
+
+// ---------- detail for the selected event ----------
 function evidenceBlock(open = false) {
   const ev = events[check.event_id];
   const det = el("details", open ? { open: "" } : {}, el("summary", { text: "See organizer rule" }));
@@ -246,34 +302,50 @@ const HEAD = {
   conditional: ["Looks possible", "Looks possible, pending approval"],
 };
 
-function render() {
-  const [badge, title] = HEAD[check.status];
-  const box = el("div", { class: "verdict" },
+function renderDetail(quoteError) {
+  const id = selected, e = events[id], d = $("detail"); if (!d || !id) return;
+  check = checks[id] || null;
+  const title = el("p", { class: "meta", text: `${e.name} · ${e.city} · ${dates(e)}` });
+  if (failures[id]) {
+    d.replaceChildren(title, el("div", { class: "box red" }, el("p", { text: failures[id].message || "Something went wrong." }),
+      el("div", { class: "btns" }, el("button", { type: "button", text: "Retry", onclick: () => retry(id) }), " ",
+        el("a", { href: e.application_url, target: "_blank", rel: "noopener", text: "Open the application" }))));
+    return;
+  }
+  const [badge, head] = HEAD[check.status];
+  const box = el("div", { class: "verdict" }, title,
     el("span", { class: "badge b-" + check.status, text: badge }),
-    el("h3", { text: title }),
-    el("p", { class: "reason", text: check.reason }));
+    el("h3", { text: head }), el("p", { class: "reason", text: check.reason }));
   if (check.status === "blocked") {
-    box.append(evidenceBlock(true), el("div", { class: "target" }, el("div", { class: "btns" },
-      el("button", { type: "button", text: "Check another event", onclick: () => $("event").focus() }))));
+    box.append(evidenceBlock(true));
   } else if (check.status === "verify") {
     box.append(el("div", { class: "box amber", text: "We won't estimate until the fee and rules are confirmed." }),
-      el("div", { class: "btns" },
-        el("a", { href: check.source_url, target: "_blank", rel: "noopener", text: "Open application" }), " ",
-        el("button", { type: "button", text: "Retry", onclick: () => runCheck(true) })));
+      el("div", { class: "btns" }, el("a", { href: check.source_url, target: "_blank", rel: "noopener", text: "Open application" }), " ",
+        el("button", { type: "button", text: "Retry", onclick: () => retry(id, true) })));
     if (check.evidence.length) box.append(evidenceBlock());
   } else {
-    box.append(el("div", { id: "quote" }, el("p", { class: "meta", text: "Calculating…" })));
+    const qbox = el("div", { id: "quote" });
+    if (quoteError) qbox.append(el("p", { class: "err", text: quoteError }));
+    else if (quotes[id]) qbox.append(receipt(quotes[id].q, quotes[id].v));
+    else qbox.append(el("p", { class: "meta", text: "Calculating…" }));
+    box.append(qbox);
     if (check.conditions.length) box.append(el("div", { class: "box amber" }, el("b", { text: "Before you apply" }),
       el("ul", { class: "conds" }, ...check.conditions.map(c => el("li", { text: c })))));
     if (check.deposit_cents != null) box.append(el("p", { class: "meta", text: `${money(check.deposit_cents)} deposit at check-in, refundable under the organizer's conditions. Not included above.` }));
     box.append(evidenceBlock(), el("p", { class: "scope", text: "Space fee only. Taxes, platform fees, labor and travel are not included. This is not a confirmed spot." }));
   }
-  $("result").replaceChildren(box);
+  d.replaceChildren(box);
 }
 
-function renderQuote(q, v) {
+function retry(id, refresh = true) {
+  const base = { cuisine: $("cuisine").value.trim(), width_ft: 10, length_ft: Number($("length").value),
+                 main: $("main").value.trim(), addon: $("addon").value.trim() || null };
+  $("detail").replaceChildren(el("p", { class: "meta" }, el("span", { class: "spinner" }), "Checking again…"));
+  checkOne(id, base, runSeq, refresh);
+}
+
+function receipt(q, v) {
   const mainName = $("main").value.trim(), addonName = $("addon").value.trim();
-  const [plannedTxt] = balanceText(q.planned_cents);
   const [adjTxt, adjCls] = balanceText(q.adjusted_cents);
   const rows = [];
   if (q.removed_cents > 0) {
@@ -285,39 +357,31 @@ function renderQuote(q, v) {
   }
   rows.push(el("tr", { class: "total" }, el("td", { text: "After the space fee" }), el("td", { class: adjCls, text: adjTxt })));
   const wrap = el("div", {}, el("table", { class: "receipt" }, el("tbody", {}, ...rows)));
-
   const target = el("div", { class: "target" });
+  const item = n => plural(n, mainName.toLowerCase());
   if (q.extra_main > 0) {
-    target.append(el("p", { text: `You're ${q.extra_main} ${plural(q.extra_main, mainName.toLowerCase())} away from covering the space fee.` }),
+    target.append(el("p", { text: `You're ${q.extra_main} ${item(q.extra_main)} away from covering the space fee.` }),
       el("p", { class: "meta", text: `${v.main_count} of ${q.needed_main} planned at ${money(v.main_cents)} each${q.removed_cents && check.addon_rule === "excluded" ? ", without " + addonName.toLowerCase() : ""}.` }),
       el("div", { class: "btns" },
-        el("button", { type: "button", text: `Try ${q.needed_main} ${plural(q.needed_main, mainName.toLowerCase())}`, onclick: () => { undoCount = v.main_count; $("mainCount").value = q.needed_main; quote(); } }),
+        el("button", { type: "button", text: `Try ${q.needed_main} ${item(q.needed_main)}`, onclick: () => { undoCount = v.main_count; $("mainCount").value = q.needed_main; requoteAll(); } }),
         el("button", { type: "button", text: "Adjust margins", onclick: () => $("mainDollars").focus() })));
   } else {
-    target.append(el("p", { text: `${v.main_count} ${plural(v.main_count, mainName.toLowerCase())} cover the space fee.` }),
+    target.append(el("p", { text: `${v.main_count} ${item(v.main_count)} cover the space fee.` }),
       el("p", { class: "meta", text: `You need at least ${q.needed_main} at ${money(v.main_cents)} each.` }));
     if (undoCount !== null) target.append(el("div", { class: "btns" },
-      el("button", { type: "button", text: `Undo (back to ${undoCount})`, onclick: () => { $("mainCount").value = undoCount; undoCount = null; quote(); } })));
+      el("button", { type: "button", text: `Undo (back to ${undoCount})`, onclick: () => { $("mainCount").value = undoCount; undoCount = null; requoteAll(); } })));
   }
   wrap.append(target);
-  $("quote")?.replaceChildren(wrap);
+  return wrap;
 }
 
-function renderError(d) {
-  const ev = events[$("event").value];
-  $("result").replaceChildren(el("div", { class: "box red" },
-    el("p", { text: d.message || "Something went wrong." }),
-    el("div", { class: "btns" }, el("button", { type: "button", text: "Retry", onclick: () => runCheck(true) }), " ",
-      ev ? el("a", { href: ev.application_url, target: "_blank", rel: "noopener", text: "Open the application" }) : null)));
-}
-
-$("form").addEventListener("submit", e => { e.preventDefault(); runCheck(false); });
+$("form").addEventListener("submit", e => { e.preventDefault(); findEvents(); });
 for (const n of document.querySelectorAll(".recheck")) n.addEventListener("input", () => {
   syncAddonFields(); $("checkBtn").disabled = false;
-  if (check || $("result").querySelector(".spinner")) clearResult("Your event or menu changed. Click Check my menu again.");
+  if (Object.keys(checks).length || Object.keys(failures).length || $("cards")) clearResult("Your truck or menu changed. Click Find events for my truck again.");
 });
 for (const n of document.querySelectorAll(".num")) n.addEventListener("input", () => {
-  clearTimeout(timer); undoCount = null; timer = setTimeout(quote, 200);
+  clearTimeout(timer); undoCount = null; timer = setTimeout(requoteAll, 200);
 });
 syncAddonFields();
 loadEvents();
