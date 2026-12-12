@@ -906,6 +906,10 @@ function mailto(id, email) {
 function visitTab(id) {
   const wait = intelState(id, "contacts and directions"); if (wait) return [wait];
   const d = S.intel[id].data, e = S.events[id];
+  // The saved list can carry an organizer contact. Show it first, once.
+  if (e.contact_email && !d.contacts.some(c => (c.email || "").toLowerCase() === e.contact_email.toLowerCase()))
+    d.contacts.unshift({ name: e.organizer || null, role: "Organizer", email: e.contact_email, phone: null,
+                         source_url: e.contact_source_url || e.application_url });
   const firstEmail = d.contacts.find(c => c.email);
   const contacts = el("section", { class: "card" },
     el("h2", { class: "t-m", text: "Organizer contacts" }),
