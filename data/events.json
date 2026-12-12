@@ -1,0 +1,33 @@
+{
+  "origin": "manual",
+  "compiled_at": "2026-12-12T18:30:00Z",
+  "events": [
+    {
+      "id": "foodees",
+      "name": "Raleigh Foodees Fest",
+      "city": "Raleigh",
+      "start_date": "2027-03-12",
+      "end_date": "2027-03-14",
+      "event_url": "https://www.eventeny.com/events/raleigh-foodees-fest-31868/",
+      "application_url": "https://www.eventeny.com/events/vendor/?id=51551"
+    },
+    {
+      "id": "north-hills",
+      "name": "Raleigh Underground Market at North Hills",
+      "city": "Raleigh",
+      "start_date": "2026-12-20",
+      "end_date": "2026-12-20",
+      "event_url": "https://www.eventeny.com/events/2026-raleigh-underground-market-north-hills-25989/",
+      "application_url": "https://www.eventeny.com/events/vendor/?id=40693"
+    },
+    {
+      "id": "durham",
+      "name": "Durham Foodie Fare",
+      "city": "Durham",
+      "start_date": "2026-12-18",
+      "end_date": "2026-12-18",
+      "event_url": "https://www.eventeny.com/events/2026-durham-foodie-fare-25993/",
+      "application_url": "https://www.eventeny.com/events/vendor/?id=40701"
+    }
+  ]
+}

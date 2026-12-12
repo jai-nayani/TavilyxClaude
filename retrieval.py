@@ -1,0 +1,115 @@
+"""Fetch an event's vendor application with Tavily Search, falling back to Extract.
+
+Returns labeled source text: A = application page, B = event listing.
+Only successful fetches are cached, keyed by application URL and UTC date.
+"""
+
+import hashlib
+import json
+import os
+import pathlib
+import re
+from datetime import datetime, timezone
+
+from tavily import TavilyClient
+
+CACHE = pathlib.Path(__file__).resolve().parent / ".cache"
+DOMAINS = ["eventeny.com", "makrs.com", "foodeesfest.com"]
+TIMEOUT = 8
+KEYWORDS = re.compile(
+    r"\$|fee|price|truck|trailer|vendor|menu|sell|lemonade|coffee|beverage|drink|deposit|"
+    r"refund|power|generator|amp|approv|exclud|allowed|not allow|no |mexican|ice cream|"
+    r"photo|unhitch|category|cuisine|deadline|tax|days|footprint|space|10x|x20|x30|x40|x50",
+    re.I,
+)
+EXCERPT_LIMIT = 14000
+
+
+class RetrievalError(Exception):
+    pass
+
+
+def _norm_url(url):
+    return re.sub(r"^https?://(www\.)?", "", (url or "").strip()).rstrip("/").lower()
+
+
+def _cache_path(event):
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    key = hashlib.sha256(f"{event['application_url']}|{day}".encode()).hexdigest()[:16]
+    return CACHE / f"{event['id']}-{key}.json"
+
+
+def excerpt(text, limit=EXCERPT_LIMIT):
+    """Keep lines that mention fees, menus or rules, plus one line of context each side,
+    so table headers stay with their price rows."""
+    lines = [ln.rstrip() for ln in (text or "").splitlines()]
+    keep = set()
+    for i, ln in enumerate(lines):
+        if KEYWORDS.search(ln):
+            keep.update({i - 1, i, i + 1})
+    out = "\n".join(lines[i] for i in sorted(keep) if 0 <= i < len(lines) and lines[i].strip())
+    return out[:limit]
+
+
+def _client():
+    key = os.environ.get("TAVILY_API_KEY")
+    if not key:
+        raise RetrievalError("TAVILY_API_KEY is not set.")
+    return TavilyClient(api_key=key)
+
+
+def fetch(event, refresh=False):
+    """Return {"mode", "fetched_at", "sources": {"A": text, "B": text}, "via"}."""
+    path = _cache_path(event)
+    if not refresh and path.exists():
+        saved = json.loads(path.read_text())
+        saved["mode"] = "saved"
+        return saved
+
+    client = _client()
+    app_url, event_url = _norm_url(event["application_url"]), _norm_url(event["event_url"])
+    year = event["start_date"][:4]
+    query = f"{event['name']} {event['city']} {year} food truck vendor application menu fees"
+    found = {"A": "", "B": ""}
+    via = []
+    try:
+        res = client.search(query, max_results=3, include_raw_content=True,
+                            include_domains=DOMAINS, timeout=TIMEOUT)
+        via.append("search")
+        for r in res.get("results", []):
+            u = _norm_url(r.get("url"))
+            text = r.get("raw_content") or r.get("content") or ""
+            if u == app_url:
+                found["A"] = text
+            elif u == event_url:
+                found["B"] = text
+    except Exception as exc:  # network, quota or timeout; fall through to extract
+        via.append(f"search_failed:{type(exc).__name__}")
+
+    missing = [k for k in ("A", "B") if "$" not in found[k]]
+    if missing:
+        urls = {"A": event["application_url"], "B": event["event_url"]}
+        try:
+            res = client.extract(urls=[urls[k] for k in missing], extract_depth="advanced",
+                                 timeout=TIMEOUT * 2)
+            via.append("extract")
+            for r in res.get("results", []):
+                u = _norm_url(r.get("url"))
+                for k in missing:
+                    if u == _norm_url(urls[k]) and r.get("raw_content"):
+                        found[k] = r["raw_content"]
+        except Exception as exc:
+            via.append(f"extract_failed:{type(exc).__name__}")
+
+    if not found["A"].strip():
+        raise RetrievalError("Could not read the organizer's application.")
+
+    record = {
+        "mode": "live",
+        "fetched_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sources": found,
+        "via": via,
+    }
+    CACHE.mkdir(exist_ok=True)
+    path.write_text(json.dumps(record))
+    return record
