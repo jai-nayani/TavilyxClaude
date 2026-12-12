@@ -1,0 +1,448 @@
+{
+  "_note": "Development fixtures only. Show Sample data. IDs, times, classifications and sales are illustrative. Evidence is abbreviated. Never display fixtures as a live check or use them for a production fallback.",
+  "events": {
+    "events": [
+      {
+        "id": "foodees",
+        "name": "Raleigh Foodees Fest",
+        "city": "Raleigh",
+        "start_date": "2027-03-12",
+        "end_date": "2027-03-14",
+        "event_url": "https://www.eventeny.com/events/raleigh-foodees-fest-31868/",
+        "application_url": "https://www.eventeny.com/events/vendor/?id=51551"
+      },
+      {
+        "id": "north-hills",
+        "name": "Raleigh Underground Market at North Hills",
+        "city": "Raleigh",
+        "start_date": "2026-12-20",
+        "end_date": "2026-12-20",
+        "event_url": "https://www.eventeny.com/events/2026-raleigh-underground-market-north-hills-25989/",
+        "application_url": "https://www.eventeny.com/events/vendor/?id=40693"
+      },
+      {
+        "id": "durham",
+        "name": "Durham Foodie Fare",
+        "city": "Durham",
+        "start_date": "2026-12-18",
+        "end_date": "2026-12-18",
+        "event_url": "https://www.eventeny.com/events/2026-durham-foodie-fare-25993/",
+        "application_url": "https://www.eventeny.com/events/vendor/?id=40701"
+      }
+    ],
+    "origin": "manual",
+    "compiled_at": "2026-12-12T18:10:00Z"
+  },
+  "cases": {
+    "change_menu": {
+      "check": {
+        "request": {
+          "event_id": "foodees",
+          "cuisine": "Mexican food truck",
+          "width_ft": 10,
+          "length_ft": 20,
+          "main": "Taco plate",
+          "addon": "Lemonade",
+          "refresh": false
+        },
+        "response": {
+          "check_id": "demo-menu",
+          "event_id": "foodees",
+          "mode": "saved",
+          "checked_at": "2026-12-12T18:12:00Z",
+          "source_url": "https://www.eventeny.com/events/vendor/?id=51551",
+          "status": "change_menu",
+          "addon_rule": "excluded",
+          "fee_cents": 65000,
+          "deposit_cents": 10000,
+          "reason": "Food vendors cannot sell lemonade here.",
+          "conditions": [
+            "Menu approval",
+            "Tax and fees extra"
+          ],
+          "evidence": [
+            {
+              "field": "addon_rule",
+              "source_id": "A",
+              "quote": "FOOD VENDORS MAY NOT SELL COFFEE OR LEMONADE."
+            },
+            {
+              "field": "fee_cents",
+              "source_id": "A",
+              "quote": "Up to 10x20 Food Trailer/Truck | $650.00"
+            },
+            {
+              "field": "deposit_cents",
+              "source_id": "A",
+              "quote": "$100 for food trucks"
+            },
+            {
+              "field": "conditions",
+              "source_id": "A",
+              "quote": "submitted and approved"
+            },
+            {
+              "field": "conditions",
+              "source_id": "A",
+              "quote": "(+ tax and fees)"
+            }
+          ]
+        }
+      },
+      "quotes": [
+        {
+          "request": {
+            "check_id": "demo-menu",
+            "main_count": 100,
+            "main_cents": 500,
+            "addon_count": 100,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": 5000,
+            "adjusted_cents": -15000,
+            "removed_cents": 20000,
+            "needed_main": 130,
+            "extra_main": 30
+          }
+        },
+        {
+          "request": {
+            "check_id": "demo-menu",
+            "main_count": 130,
+            "main_cents": 500,
+            "addon_count": 100,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": 20000,
+            "adjusted_cents": 0,
+            "removed_cents": 20000,
+            "needed_main": 130,
+            "extra_main": 0
+          }
+        },
+        {
+          "request": {
+            "check_id": "demo-menu",
+            "main_count": 100,
+            "main_cents": 600,
+            "addon_count": 100,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": 15000,
+            "adjusted_cents": -5000,
+            "removed_cents": 20000,
+            "needed_main": 109,
+            "extra_main": 9
+          }
+        },
+        {
+          "request": {
+            "check_id": "demo-menu",
+            "main_count": 109,
+            "main_cents": 600,
+            "addon_count": 100,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": 20400,
+            "adjusted_cents": 400,
+            "removed_cents": 20000,
+            "needed_main": 109,
+            "extra_main": 0
+          }
+        }
+      ]
+    },
+    "blocked": {
+      "check": {
+        "request": {
+          "event_id": "north-hills",
+          "cuisine": "Mexican food truck",
+          "width_ft": 10,
+          "length_ft": 20,
+          "main": "Taco plate",
+          "addon": "Lemonade",
+          "refresh": false
+        },
+        "response": {
+          "check_id": "demo-block",
+          "event_id": "north-hills",
+          "mode": "saved",
+          "checked_at": "2026-12-12T18:12:00Z",
+          "source_url": "https://www.eventeny.com/events/vendor/?id=40693",
+          "status": "blocked",
+          "addon_rule": "unknown",
+          "fee_cents": null,
+          "deposit_cents": null,
+          "reason": "This market excludes Mexican food trucks.",
+          "conditions": [],
+          "evidence": [
+            {
+              "field": "status",
+              "source_id": "A",
+              "quote": "NO MEXICAN, ICE CREAM OR COFFEE FOOD TRUCKS ALLOWED"
+            }
+          ]
+        }
+      },
+      "quotes": []
+    },
+    "conditional": {
+      "check": {
+        "request": {
+          "event_id": "durham",
+          "cuisine": "Mexican food truck",
+          "width_ft": 10,
+          "length_ft": 20,
+          "main": "Taco plate",
+          "addon": "Lemonade",
+          "refresh": false
+        },
+        "response": {
+          "check_id": "demo-conditional",
+          "event_id": "durham",
+          "mode": "saved",
+          "checked_at": "2026-12-12T18:12:00Z",
+          "source_url": "https://www.eventeny.com/events/vendor/?id=40701",
+          "status": "conditional",
+          "addon_rule": "unknown",
+          "fee_cents": 12500,
+          "deposit_cents": null,
+          "reason": "Confirm availability and menu approval. Lemonade is unconfirmed and excluded from this estimate.",
+          "conditions": [
+            "Platform fees extra",
+            "At least four photos",
+            "Trailers must unhitch"
+          ],
+          "evidence": [
+            {
+              "field": "fee_cents",
+              "source_id": "A",
+              "quote": "Food Truck | $125.00"
+            },
+            {
+              "field": "conditions",
+              "source_id": "A",
+              "quote": "Eventeny fees"
+            },
+            {
+              "field": "conditions",
+              "source_id": "A",
+              "quote": "Minimum pictures required: 4"
+            },
+            {
+              "field": "conditions",
+              "source_id": "A",
+              "quote": "All trailers will need to unhitch."
+            }
+          ]
+        }
+      },
+      "quotes": [
+        {
+          "request": {
+            "check_id": "demo-conditional",
+            "main_count": 100,
+            "main_cents": 500,
+            "addon_count": 100,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": 57500,
+            "adjusted_cents": 37500,
+            "removed_cents": 20000,
+            "needed_main": 25,
+            "extra_main": 0
+          }
+        }
+      ]
+    },
+    "verify": {
+      "check": {
+        "request": {
+          "event_id": "foodees",
+          "cuisine": "Mexican food truck",
+          "width_ft": 10,
+          "length_ft": 30,
+          "main": "Taco plate",
+          "addon": "Lemonade",
+          "refresh": true
+        },
+        "response": {
+          "check_id": "demo-verify",
+          "event_id": "foodees",
+          "mode": "saved",
+          "checked_at": "2026-12-12T18:12:00Z",
+          "source_url": "https://www.eventeny.com/events/vendor/?id=51551",
+          "status": "verify",
+          "addon_rule": "unknown",
+          "fee_cents": null,
+          "deposit_cents": null,
+          "reason": "We could not verify the fee for this footprint. Check the organizer’s application.",
+          "conditions": [],
+          "evidence": []
+        }
+      },
+      "quotes": [],
+      "_note": "Simulated retrieval failure. A real Foodees 10x30 check should return fee_cents 70000 and 140 plates. Use this only to build the verify layout."
+    },
+    "no_addon": {
+      "check": {
+        "request": {
+          "event_id": "foodees",
+          "cuisine": "Mexican food truck",
+          "width_ft": 10,
+          "length_ft": 20,
+          "main": "Taco plate",
+          "addon": null,
+          "refresh": false
+        },
+        "response": {
+          "check_id": "demo-no-addon",
+          "event_id": "foodees",
+          "mode": "saved",
+          "checked_at": "2026-12-12T18:12:00Z",
+          "source_url": "https://www.eventeny.com/events/vendor/?id=51551",
+          "status": "conditional",
+          "addon_rule": "none",
+          "fee_cents": 65000,
+          "deposit_cents": 10000,
+          "reason": "No category ban found. Menu items still need organizer approval.",
+          "conditions": [
+            "Menu approval",
+            "Tax and fees extra"
+          ],
+          "evidence": [
+            {
+              "field": "fee_cents",
+              "source_id": "A",
+              "quote": "Up to 10x20 Food Trailer/Truck | $650.00"
+            }
+          ]
+        }
+      },
+      "quotes": [
+        {
+          "request": {
+            "check_id": "demo-no-addon",
+            "main_count": 100,
+            "main_cents": 500,
+            "addon_count": 0,
+            "addon_cents": 0
+          },
+          "response": {
+            "planned_cents": -15000,
+            "adjusted_cents": -15000,
+            "removed_cents": 0,
+            "needed_main": 130,
+            "extra_main": 30
+          }
+        }
+      ]
+    },
+    "allowed": {
+      "_note": "Illustrative add-on classification for building the allowed layout. Not a claim about this event's rules.",
+      "check": {
+        "request": {
+          "event_id": "durham",
+          "cuisine": "Mexican food truck",
+          "width_ft": 10,
+          "length_ft": 20,
+          "main": "Taco plate",
+          "addon": "Churros",
+          "refresh": false
+        },
+        "response": {
+          "check_id": "demo-allowed",
+          "event_id": "durham",
+          "mode": "saved",
+          "checked_at": "2026-12-12T18:12:00Z",
+          "source_url": "https://www.eventeny.com/events/vendor/?id=40701",
+          "status": "conditional",
+          "addon_rule": "allowed",
+          "fee_cents": 12500,
+          "deposit_cents": null,
+          "reason": "No ban found for this truck or menu. Confirm availability and menu approval.",
+          "conditions": [
+            "Platform fees extra",
+            "At least four photos"
+          ],
+          "evidence": [
+            {
+              "field": "fee_cents",
+              "source_id": "A",
+              "quote": "Food Truck | $125.00"
+            }
+          ]
+        }
+      },
+      "quotes": [
+        {
+          "request": {
+            "check_id": "demo-allowed",
+            "main_count": 15,
+            "main_cents": 500,
+            "addon_count": 10,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": -3000,
+            "adjusted_cents": -3000,
+            "removed_cents": 0,
+            "needed_main": 21,
+            "extra_main": 6
+          }
+        },
+        {
+          "request": {
+            "check_id": "demo-allowed",
+            "main_count": 15,
+            "main_cents": 500,
+            "addon_count": 70,
+            "addon_cents": 200
+          },
+          "response": {
+            "planned_cents": 9000,
+            "adjusted_cents": 9000,
+            "removed_cents": 0,
+            "needed_main": 0,
+            "extra_main": 0
+          }
+        }
+      ]
+    }
+  },
+  "errors": {
+    "unavailable": {
+      "http": 503,
+      "response": {
+        "error": "source_unavailable",
+        "message": "We couldn’t read the application. Please retry or open it directly."
+      }
+    },
+    "expired": {
+      "http": 404,
+      "response": {
+        "error": "unknown_check",
+        "message": "Run the menu check again."
+      }
+    },
+    "invalid": {
+      "http": 400,
+      "response": {
+        "error": "invalid_input",
+        "message": "Enter a positive amount left per plate."
+      }
+    },
+    "no_quote": {
+      "http": 409,
+      "response": {
+        "error": "quote_unavailable",
+        "message": "This check does not support an estimate."
+      }
+    }
+  }
+}
