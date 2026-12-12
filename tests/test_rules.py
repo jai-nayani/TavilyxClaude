@@ -123,6 +123,16 @@ class Routes(unittest.TestCase):
                                             "addon_count": 100, "addon_cents": 200})
         self.assertEqual(r.status_code, 400)
 
+    def test_quote_with_scenario(self):
+        d = self.run_check().get_json()
+        body = {"check_id": d["check_id"], "main_count": 100, "main_cents": 500, "addon_count": 100, "addon_cents": 200}
+        r = self.c.post("/api/quote", json=dict(body, scenario={"low": 80, "likely": 100, "high": 150}))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["simulation"]["runs"], 1000)
+        self.assertNotIn("simulation", self.c.post("/api/quote", json=body).get_json())
+        bad = self.c.post("/api/quote", json=dict(body, scenario={"low": 9, "likely": 1, "high": 2}))
+        self.assertEqual((bad.status_code, bad.get_json()["error"]), (400, "invalid_input"))
+
     def test_cors_header(self):
         self.assertEqual(self.c.get("/api/events").headers["Access-Control-Allow-Origin"], "*")
 

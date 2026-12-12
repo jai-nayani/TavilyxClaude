@@ -2,7 +2,7 @@ import json
 import pathlib
 import unittest
 
-from engine import InvalidInput, QuoteUnavailable, dollars_to_cents, quote
+from engine import InvalidInput, QuoteUnavailable, dollars_to_cents, quote, simulate
 
 FOODEES = {"status": "change_menu", "addon_rule": "excluded", "fee_cents": 65000, "addon": "Lemonade"}
 FIXTURES = pathlib.Path(__file__).resolve().parent.parent / "fixtures" / "TruckMath-UI-Examples.json"
@@ -65,6 +65,37 @@ class Refusals(unittest.TestCase):
                     inputs(acents=0), inputs(n="100")]:
             with self.assertRaises(InvalidInput):
                 quote(FOODEES, bad)
+
+
+class Simulation(unittest.TestCase):
+    NO_ADDON = {"status": "conditional", "addon_rule": "none", "fee_cents": 65000, "addon": None}
+
+    def test_plan_example(self):
+        sim = simulate(self.NO_ADDON, inputs(ac=0, acents=0), {"low": 80, "likely": 130, "high": 200})["simulation"]
+        self.assertEqual((sim["covered"], sim["runs"]), (616, 1000))
+        self.assertEqual((sim["p10_cents"], sim["p50_cents"], sim["p90_cents"]), (-12500, 3500, 21000))
+
+    def test_all_equal_covers_exactly(self):
+        sim = simulate(self.NO_ADDON, inputs(ac=0, acents=0), {"low": 130, "likely": 130, "high": 130})["simulation"]
+        self.assertEqual((sim["covered"], sim["p10_cents"], sim["p90_cents"]), (1000, 0, 0))
+
+    def test_excluded_addon_not_counted(self):
+        sim = simulate(FOODEES, inputs(), {"low": 130, "likely": 130, "high": 130})["simulation"]
+        self.assertEqual(sim["p50_cents"], 0)
+
+    def test_keeps_quote_fields(self):
+        r = simulate(FOODEES, inputs(), {"low": 80, "likely": 100, "high": 150})
+        self.assertEqual((r["needed_main"], r["adjusted_cents"]), (130, -15000))
+
+    def test_rejects_bad_scenarios(self):
+        for bad in [{"low": 150, "likely": 100, "high": 200}, {"low": 1, "likely": 2}, {"low": -1, "likely": 1, "high": 2},
+                    {"low": 1.5, "likely": 2, "high": 3}, {"low": 1, "likely": 2, "high": 10**6}, [1, 2, 3]]:
+            with self.assertRaises(InvalidInput):
+                simulate(FOODEES, inputs(), bad)
+
+    def test_refused_for_blocked(self):
+        with self.assertRaises(QuoteUnavailable):
+            simulate(dict(FOODEES, status="blocked"), inputs(), {"low": 1, "likely": 2, "high": 3})
 
 
 class Dollars(unittest.TestCase):

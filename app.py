@@ -156,7 +156,7 @@ def check():
 
 @app.post("/api/quote")
 def quote():
-    from engine import InvalidInput, QuoteUnavailable, quote as calc
+    from engine import InvalidInput, QuoteUnavailable, quote as calc, simulate
 
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
@@ -167,6 +167,8 @@ def quote():
     if stored is None:
         return error("unknown_check", "Run the menu check again.", 404)
     try:
+        if body.get("scenario") is not None:
+            return jsonify(simulate(stored, body, body["scenario"]))
         return jsonify(calc(stored, body))
     except QuoteUnavailable as exc:
         return error("quote_unavailable", str(exc), 409)

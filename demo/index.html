@@ -41,6 +41,7 @@
   --md-outlined-text-field-input-text-size:16px;
 }
 * { box-sizing:border-box; }
+[hidden] { display:none !important; }
 html { background:var(--surface); }
 body { margin:0; font:400 16px/24px var(--font); color:var(--on-surface); font-variant-numeric:tabular-nums; }
 .d-s { font:650 36px/44px var(--font); font-variation-settings:"ROND" 100; margin:0; }
@@ -160,6 +161,18 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
 .meter .fl { position:absolute; top:18px; white-space:nowrap; }
 .btns { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 
+/* Simulation */
+.sim-fields { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+@media (max-width:599px) { .sim-fields { grid-template-columns:1fr; } }
+.sim-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.sim-bar { display:flex; height:12px; border-radius:var(--r-full); overflow:hidden; background:var(--error-c); }
+.sim-bar .ok { background:var(--primary); transition:width var(--dur) var(--ease); }
+.sim-pct { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.sim-pct div { background:var(--surface); border:1px solid var(--outline-var); border-radius:var(--r-l); padding:12px; }
+.sim-pct p { margin:0; }
+.sim-pct .amt { font:600 20px/28px var(--font); margin-top:4px; }
+@media (max-width:599px) { .sim-pct { grid-template-columns:1fr; } }
+
 /* Checklist */
 .checklist { list-style:none; margin:0; padding:0; }
 .checklist li { break-inside:avoid; border-bottom:1px solid var(--outline-var); }
@@ -204,7 +217,7 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
 <script>
 const $ = id => document.getElementById(id);
 const API = "";  // same origin as Flask
-const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null };
+const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null, scenario:null, simErr:null };
 let timer = null, snackTimer = null;
 
 // ---------- helpers ----------
@@ -264,6 +277,15 @@ const DEFAULT = { cuisine: "Mexican food truck", length_ft: 20, main: "Taco plat
 const plan = () => S.plan || DEFAULT;
 const nums = p => ({ main_count: p.main_count, main_cents: p.main_cents,
                      addon_count: p.addon ? p.addon_count : 0, addon_cents: p.addon ? p.addon_cents : 0 });
+// Simulation range: follows the planned count until the owner edits it.
+const autoScenario = n => ({ low: Math.round(n * 0.7), likely: n, high: Math.round(n * 1.4) });
+const scenario = () => S.scenario || autoScenario(plan().main_count ?? 0);
+function scenarioError(sc) {
+  if ([sc.low, sc.likely, sc.high].some(x => x === null)) return "Enter whole plate counts.";
+  if (!(sc.low <= sc.likely && sc.likely <= sc.high)) return "Keep low ≤ most likely ≤ high.";
+  if (sc.high > 100000) return "Keep plate counts at or below 100,000.";
+  return null;
+}
 function numError(p) {
   if (p.main_count === null) return "Plates sold must be a whole number.";
   if (p.main_cents === null || p.main_cents <= 0) return "Enter a positive amount left per main item, like 5.00.";
@@ -302,8 +324,9 @@ async function checkOne(id, seq, refresh = false) {
 async function quoteOne(id, qseq) {
   const p = plan(), c = S.checks[id];
   if (numError(p) || !c) { delete S.quotes[id]; return numError(p); }
-  const v = nums(p);
-  const r = await api("/api/quote", { check_id: c.check_id, ...v });
+  const v = nums(p), sc = scenario();
+  S.simErr = scenarioError(sc);
+  const r = await api("/api/quote", { check_id: c.check_id, ...v, ...(S.simErr ? {} : { scenario: sc }) });
   if (qseq !== S.quoteSeq || S.checks[id] !== c) return;
   if (r.ok) { S.quotes[id] = { q: r.data, v }; delete S.quotes[id].err; }
   else if (r.status === 404) { delete S.checks[id]; S.failures[id] = { message: "This check expired. Run it again." }; }
@@ -530,6 +553,12 @@ function quoteEls(c, field, missing) {
 function renderDecision(id, numErr) {
   const box = $("decision"); if (!box) return;
   const e = S.events[id], c = S.checks[id], f = S.failures[id], p = plan();
+  // While the owner types in a simulation field, refresh only the results so the field keeps focus.
+  const simBox = $("simCard"), qq0 = S.quotes[id];
+  if (simBox && simBox.contains(document.activeElement) && c && QUOTABLE(c.status) && qq0?.q && !numErr) {
+    $("simResult").replaceWith(simCard(c, qq0.q, qq0.v).querySelector("#simResult"));
+    return;
+  }
   const st = $("d-status");
   if (st) st.textContent = c ? `Checked ${et(c.checked_at)}${c.mode === "saved" ? " · Saved check" : ""}` : "";
 
@@ -571,7 +600,7 @@ function renderDecision(id, numErr) {
     const qq = S.quotes[id];
     if (numErr || qq?.err) parts.push(el("section", { class: "card" }, el("p", { class: "b-m neg", text: numErr || qq.err })));
     else if (!qq) parts.push(el("section", { class: "card" }, el("md-linear-progress", { indeterminate: true, "aria-label": "Calculating" }), el("p", { class: "b-m var", text: "Working out the figures…" })));
-    else parts.push(moneyCard(c, qq.q, qq.v), breakEvenCard(c, qq.q, qq.v));
+    else parts.push(moneyCard(c, qq.q, qq.v), breakEvenCard(c, qq.q, qq.v), simCard(c, qq.q, qq.v));
   } else if (c.status === "verify") {
     parts.push(el("section", { class: "card span" },
       el("h2", { class: "t-m", text: "What to do next" }),
@@ -638,6 +667,42 @@ function tryTarget(n, prev) {
   showSnack(`Trying ${n} ${plural(n, plan().main.toLowerCase())}`, "Undo", () => {
     S.plan.main_count = S.undo; setNum("d-mainCount", S.undo); S.undo = null; requoteAll();
   });
+}
+
+function simCard(c, q, v) {
+  const sc = scenario(), sim = q.simulation, item = plural(2, plan().main.toLowerCase());
+  const simField = (fid, label, value) => {
+    const n = field(fid, label, value, { inputmode: "numeric", "suffix-text": item });
+    n.addEventListener("input", onSimInput);
+    return n;
+  };
+  const card = el("section", { class: "card span", id: "simCard" },
+    el("div", {}, el("h2", { class: "t-m", text: "What if sales vary?" }),
+      el("p", { class: "b-m var", text: `Enter a slow, most likely and strong turnout for the whole event. We run 1,000 scenarios between them, holding ${plan().addon && c.addon_rule === "allowed" ? plan().addon.toLowerCase() + " sales" : "everything else"} fixed.` })),
+    el("div", { class: "sim-fields" },
+      simField("d-simLow", "Slow turnout", sc.low), simField("d-simLikely", "Most likely", sc.likely), simField("d-simHigh", "Strong turnout", sc.high)));
+  const res = el("div", { id: "simResult", class: "stack" });
+  card.append(res);
+  if (S.simErr) { res.append(el("p", { class: "b-m neg", text: S.simErr })); return card; }
+  if (!sim) { res.append(el("p", { class: "b-m var", text: "Running scenarios…" })); return card; }
+  const pct = Math.round(sim.covered / sim.runs * 100);
+  res.append(
+    el("div", { class: "sim-head" },
+      el("p", { class: "d-s" + (pct < 50 ? " neg" : ""), text: `${sim.covered.toLocaleString("en-US")} of ${sim.runs.toLocaleString("en-US")}` }),
+      el("p", { class: "b-l", text: `scenarios cover the ${money(c.fee_cents)} space fee (${pct}%).` })),
+    el("div", { class: "sim-bar", role: "img", "aria-label": `${pct}% of scenarios cover the space fee` },
+      el("div", { class: "ok", style: `width:${pct}%` })),
+    el("div", { class: "sim-pct" },
+      ...[["Slow day (1 in 10 runs is worse)", sim.p10_cents], ["Typical day", sim.p50_cents], ["Strong day (1 in 10 runs is better)", sim.p90_cents]].map(([lab, val]) =>
+        el("div", {}, el("p", { class: "l-m var", text: lab }), el("p", { class: "amt" + (val < 0 ? " neg" : ""), text: balance(val) })))),
+    el("p", { class: "b-m var", text: `Under your assumptions only: ${money(v.main_cents)} left per ${plan().main.toLowerCase()}, after the space fee. This is not a sales forecast.` }));
+  return card;
+}
+
+function onSimInput() {
+  const g = id => whole($(id)?.value);
+  S.scenario = { low: g("d-simLow"), likely: g("d-simLikely"), high: g("d-simHigh") };
+  clearTimeout(timer); timer = setTimeout(requoteAll, 250);
 }
 
 function checklistCard(c) {
