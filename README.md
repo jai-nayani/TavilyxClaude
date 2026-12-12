@@ -1,3 +1,29 @@
+# TruckMath
+
+TruckMath helps a Triangle food truck owner decide whether to apply for an event. Pick a real event, check the menu against the organizer's vendor rules, and see how many plates it takes to cover the space fee.
+
+- **Tavily** finds the events (List) and reads each organizer's vendor application (Search, with Extract as a fallback).
+- **Claude** (`claude-haiku-5-5`, structured output) compares the truck's category, footprint and menu with those rules. Every fee, ban and exclusion it reports must quote the retrieved page, or Python downgrades the decision to "verify with the organizer".
+- **Python** calculates the space-fee gap in integer cents from the owner's own numbers. Margins and sales counts never go to the model.
+
+The result covers the base space fee only. Taxes, platform fees, labor and travel still apply. It never implies a confirmed spot.
+
+## Run it
+
+```bash
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install -r requirements.txt
+cp .env.example .env   # add ANTHROPIC_API_KEY and TAVILY_API_KEY
+python app.py          # http://127.0.0.1:5050
+python -m unittest discover -s tests -t . -v
+```
+
+API: `GET /api/events`, `POST /api/check`, `POST /api/quote`. See `FRONTEND_HANDOFF.md` and `docs/TruckMath-Build-Plan.md` section 06 for the exact JSON.
+
+---
+
+*Built on the Tavily hackathon starter. Original starter README below.*
+
 # Tavily Agent Starter
 
 A minimal starter repo for building AI agents with live web access via [Tavily](https://tavily.com).
