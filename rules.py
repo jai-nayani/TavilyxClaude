@@ -54,6 +54,8 @@ addon_rule: "excluded" only for an explicit prohibition, "allowed" only when the
 permit it, "none" when there is no add-on, otherwise "unknown".
 fee_cents: the base truck or trailer fee for the smallest listed size that fits the footprint,
 before tax and platform fees. A $0 application display is not a booth fee.
+Fees for other vendor types (non-food vendors, tents, crafts) do not conflict with the truck fee.
+An add-on the terms never mention is "unknown", not a conflict.
 Return each evidence quote as an exact short span copied from source A (application) or
 B (event listing): one for the fee row, one for each ban or exclusion, the deposit and each condition.
 Use null for unsupported monetary amounts. Never predict attendance, compute earnings, promise
@@ -71,7 +73,7 @@ def build_prompt(event, profile, sources):
     ]
     labels = {"A": "Source A: vendor application", "B": "Source B: event listing"}
     for sid in ("A", "B"):
-        text = excerpt(sources.get(sid, ""))
+        text = excerpt(sources.get(sid, ""), limit=12000 if sid == "A" else 3000)
         if text:
             parts.append(f"\n<{labels[sid]}>\n{text}\n</{labels[sid]}>")
     return "\n".join(parts)
@@ -83,7 +85,7 @@ def analyze(event, profile, sources, client=None):
         client = anthropic.Anthropic(timeout=TIMEOUT, max_retries=0)
     msg = client.messages.parse(
         model=MODEL,
-        max_tokens=1200,
+        max_tokens=3000,
         system=SYSTEM,
         messages=[{"role": "user", "content": build_prompt(event, profile, sources)}],
         output_format=Analysis,
@@ -98,7 +100,9 @@ _STRIP = re.compile(r"[|*_`#>]")
 
 
 def _norm(text):
-    return _SPACE.sub(" ", _STRIP.sub(" ", (text or "").lower())).strip()
+    # Pages flatten tables unevenly ("Truck$650.00" vs "Truck | $650.00"), so compare
+    # without table punctuation or any whitespace.
+    return _SPACE.sub("", _STRIP.sub(" ", (text or "").lower()))
 
 
 def verify(analysis, sources, addon):
@@ -108,6 +112,8 @@ def verify(analysis, sources, addon):
     normalized = {k: _norm(v) for k, v in sources.items()}
     kept = [e for e in a["evidence"]
             if _norm(e["quote"]) and _norm(e["quote"]) in normalized.get(e["source_id"], "")]
+    seen = set()
+    kept = [e for e in kept if not ((e["field"], _norm(e["quote"])) in seen or seen.add((e["field"], _norm(e["quote"]))))]
     a["evidence"] = kept
     backed = {e["field"] for e in kept}
 

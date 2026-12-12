@@ -39,16 +39,26 @@ def _cache_path(event):
     return CACHE / f"{event['id']}-{key}.json"
 
 
+PRIORITY = re.compile(r"\$\s?\d|prices?\b|not sell|may not|reserved for|no [a-z ,]+ (trucks?|vendors?) allowed|"
+                      r"deposit|generator|amp\b|unhitch|pictures|photos", re.I)
+
+
 def excerpt(text, limit=EXCERPT_LIMIT):
-    """Keep lines that mention fees, menus or rules, plus one line of context each side,
-    so table headers stay with their price rows."""
+    """Keep price rows and rule sentences first, then other relevant lines, each with one line
+    of context so table headers stay with their rows. Output keeps the page order."""
     lines = [ln.rstrip() for ln in (text or "").splitlines()]
-    keep = set()
-    for i, ln in enumerate(lines):
-        if KEYWORDS.search(ln):
-            keep.update({i - 1, i, i + 1})
-    out = "\n".join(lines[i] for i in sorted(keep) if 0 <= i < len(lines) and lines[i].strip())
-    return out[:limit]
+    keep, size = set(), 0
+    for pattern in (PRIORITY, KEYWORDS):
+        for i, ln in enumerate(lines):
+            if not pattern.search(ln):
+                continue
+            for j in (i - 1, i, i + 1):
+                if 0 <= j < len(lines) and j not in keep and lines[j].strip():
+                    if size + len(lines[j]) + 1 > limit:
+                        break
+                    keep.add(j)
+                    size += len(lines[j]) + 1
+    return "\n".join(lines[i] for i in sorted(keep))
 
 
 def _client():
