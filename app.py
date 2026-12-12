@@ -44,7 +44,7 @@ def preflight(_):
 
 @app.get("/")
 def index():
-    for folder in ("templates", "frontend", "static"):
+    for folder in ("templates", "frontend", "static", "demo"):  # teammate's page wins; demo/ is the backup
         if (ROOT / folder / "index.html").exists():
             return send_from_directory(ROOT / folder, "index.html")
     return "TruckMath API is running. Frontend not added yet. Try /api/events.", 200

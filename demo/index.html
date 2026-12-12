@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TruckMath · Will my menu cover the space fee?</title>
+<style>
+  :root { --navy:#13233f; --muted:#5a6880; --line:#dfe4ec; --teal:#0f7c78; --teal-d:#0b5f5c;
+          --amber:#9a5b00; --amber-bg:#fff6e5; --red:#a3271b; --red-bg:#fdecea; --green:#1d6b3a; --green-bg:#e9f6ee; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--navy); background:#fff; }
+  header { padding:20px 28px 8px; }
+  header h1 { margin:0; font-size:28px; letter-spacing:-.01em; }
+  header p { margin:4px 0 0; color:var(--muted); }
+  main { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:28px; padding:16px 28px 40px; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; padding:12px 16px 32px; } header { padding:16px; } }
+  section.pane { border:1px solid var(--line); border-radius:12px; padding:20px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 14px; }
+  label { display:block; font-weight:600; font-size:14px; margin:12px 0 4px; }
+  .hint { font-weight:400; color:var(--muted); font-size:13px; }
+  input, select { width:100%; font:inherit; color:inherit; padding:9px 10px; border:1px solid #b9c2d0; border-radius:8px; background:#fff; }
+  input:focus, select:focus, button:focus-visible, summary:focus-visible { outline:3px solid #8fd3cf; outline-offset:1px; }
+  .row { display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:8px; }
+  .row label { margin-top:6px; }
+  fieldset { border:1px solid var(--line); border-radius:10px; padding:4px 12px 12px; margin:14px 0 0; }
+  legend { font-weight:700; padding:0 6px; }
+  .note { font-size:13px; color:var(--muted); margin:6px 0 0; }
+  button { font:inherit; font-weight:600; border-radius:8px; padding:10px 14px; cursor:pointer; border:1px solid var(--teal); background:#fff; color:var(--teal-d); }
+  button.primary { background:var(--teal); color:#fff; width:100%; margin-top:18px; font-size:17px; padding:12px; }
+  button.primary:hover { background:var(--teal-d); }
+  button:disabled { opacity:.6; cursor:wait; }
+  .meta { font-size:13px; color:var(--muted); margin-top:6px; }
+  .empty { color:var(--muted); padding:40px 8px; text-align:center; }
+  .badge { display:inline-block; font-size:13px; font-weight:700; padding:3px 10px; border-radius:99px; letter-spacing:.02em; }
+  .b-change_menu, .b-verify { background:var(--amber-bg); color:var(--amber); }
+  .b-blocked { background:var(--red-bg); color:var(--red); }
+  .b-conditional { background:var(--green-bg); color:var(--green); }
+  .verdict h3 { font-size:26px; margin:10px 0 6px; line-height:1.2; }
+  .reason { font-size:18px; margin:0 0 14px; }
+  table.receipt { width:100%; border-collapse:collapse; font-size:18px; margin:8px 0 4px; font-variant-numeric:tabular-nums; }
+  .receipt td { padding:9px 4px; border-bottom:1px dashed var(--line); }
+  .receipt td:last-child { text-align:right; font-weight:600; white-space:nowrap; }
+  .receipt tr.total td { border-top:2px solid var(--navy); border-bottom:none; font-size:22px; font-weight:800; }
+  .short { color:var(--red); } .ok { color:var(--green); }
+  .target { background:#f3f8f8; border:1px solid #cfe5e3; border-radius:10px; padding:14px; margin:14px 0; }
+  .target p { margin:0 0 10px; font-size:19px; font-weight:700; }
+  .target .btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .box { border-radius:10px; padding:12px 14px; margin:12px 0; font-size:15px; }
+  .box.amber { background:var(--amber-bg); color:#5e3a00; }
+  .box.red { background:var(--red-bg); color:#6d1a12; }
+  ul.conds { margin:6px 0 0; padding-left:20px; }
+  details { border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-top:12px; }
+  summary { font-weight:700; cursor:pointer; }
+  blockquote { margin:10px 0; padding:8px 12px; border-left:4px solid var(--teal); background:#f6f8fa; font-size:14px; }
+  blockquote small { display:block; color:var(--muted); margin-top:4px; }
+  a { color:var(--teal-d); }
+  .saved { background:#eef1f6; color:var(--muted); font-size:12px; padding:2px 8px; border-radius:99px; margin-left:6px; }
+  .scope { font-size:13px; color:var(--muted); margin-top:14px; }
+  .spinner { display:inline-block; width:16px; height:16px; border:3px solid #cfe5e3; border-top-color:var(--teal); border-radius:50%; animation:spin 1s linear infinite; vertical-align:-3px; margin-right:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .err { color:var(--red); font-size:13px; min-height:18px; margin-top:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Will my menu cover the event fee?</h1>
+  <p>For Triangle food truck owners: check an event's vendor rules against your menu before you apply.</p>
+</header>
+<main>
+  <section class="pane" aria-labelledby="biz">
+    <h2 id="biz">Your business</h2>
+    <form id="form" novalidate>
+      <label for="event">Event</label>
+      <select id="event" class="recheck" required></select>
+      <div class="meta" id="eventMeta"></div>
+
+      <label for="cuisine">Truck category</label>
+      <input id="cuisine" class="recheck" maxlength="80" value="Mexican food truck" required>
+
+      <label for="length">Total space needed <span class="hint">(10 ft wide, including working area)</span></label>
+      <select id="length" class="recheck">
+        <option value="20" selected>10 × 20 ft</option><option value="30">10 × 30 ft</option>
+        <option value="40">10 × 40 ft</option><option value="50">10 × 50 ft</option>
+      </select>
+
+      <fieldset>
+        <legend>Main item</legend>
+        <div class="row">
+          <div><label for="main">Name</label><input id="main" class="recheck" maxlength="80" value="Taco plate" required></div>
+          <div><label for="mainCount">Sold <span class="hint">whole event</span></label><input id="mainCount" class="num" inputmode="numeric" value="100"></div>
+          <div><label for="mainDollars">$ left each</label><input id="mainDollars" class="num" inputmode="decimal" value="5.00"></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Add-on <span class="hint">(optional)</span></legend>
+        <div class="row">
+          <div><label for="addon">Name</label><input id="addon" class="recheck" maxlength="80" value="Lemonade"></div>
+          <div><label for="addonCount">Sold <span class="hint">whole event</span></label><input id="addonCount" class="num" inputmode="numeric" value="100"></div>
+          <div><label for="addonDollars">$ left each</label><input id="addonDollars" class="num" inputmode="decimal" value="2.00"></div>
+        </div>
+      </fieldset>
+      <p class="note">“$ left each” is what a sale leaves after ingredients, packaging and other per-sale costs. A $12 plate that costs $7 to make leaves $5.</p>
+      <div class="err" id="formErr" role="alert"></div>
+      <button type="submit" class="primary" id="checkBtn">Check my menu</button>
+    </form>
+  </section>
+
+  <section class="pane" aria-labelledby="dec">
+    <h2 id="dec">Your decision</h2>
+    <div id="result" aria-live="polite"><p class="empty">Pick an event and click <b>Check my menu</b>.<br>We read the organizer's application and check your truck against it.</p></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = "";  // same origin as Flask
+let events = {}, check = null, checkSeq = 0, quoteSeq = 0, timer = null, undoCount = null;
+
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k);
+  return n;
+};
+const money = c => "$" + (Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const signed = c => (c > 0 ? "+" : c < 0 ? "−" : "") + money(c);
+const balanceText = c => c < 0 ? [money(c) + " short", "short"] : c === 0 ? ["Space fee covered exactly", "ok"] : ["Covered · " + money(c) + " to spare", "ok"];
+const ymd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+const et = iso => new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+const plural = (n, word) => n === 1 ? word : (/(s|sh|ch|x)$/i.test(word) ? word + "es" : word + "s");
+
+function cents(str) {
+  const s = String(str).trim().replace(/^\$/, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const [w, f = ""] = s.split(".");
+  return Number(w) * 100 + Number((f + "00").slice(0, 2));
+}
+const whole = s => /^\d+$/.test(String(s).trim()) ? Number(s) : null;
+
+async function api(path, body) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 40000);
+  try {
+    const r = await fetch(API + path, { ...opts, signal: ctl.signal });
+    const data = await r.json().catch(() => ({ error: "bad_response", message: "The server sent an unreadable reply." }));
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: { error: "timeout", message: "The check took too long. Please retry." } };
+  } finally { clearTimeout(t); }
+}
+
+async function loadEvents() {
+  const r = await api("/api/events");
+  if (!r.ok) { $("eventMeta").textContent = "Couldn't load events. Reload to retry."; return; }
+  const sel = $("event");
+  for (const e of r.data.events) {
+    events[e.id] = e;
+    const dates = e.start_date === e.end_date ? ymd(e.start_date) : ymd(e.start_date) + " – " + ymd(e.end_date);
+    sel.append(el("option", { value: e.id, text: `${e.name} · ${e.city} · ${dates}` }));
+  }
+  sel.value = events.foodees ? "foodees" : sel.options[0]?.value;
+  const src = r.data.origin === "list" ? "Events found with Tavily List" : "Events entered manually";
+  $("eventMeta").textContent = `${src} · compiled ${et(r.data.compiled_at)}`;
+}
+
+function inputs() {
+  const addonName = $("addon").value.trim();
+  const n = whole($("mainCount").value), m = cents($("mainDollars").value);
+  let ac = 0, acents = 0;
+  if (addonName) { ac = whole($("addonCount").value); acents = cents($("addonDollars").value); }
+  if (n === null) return { error: "Plates sold must be a whole number." };
+  if (m === null || m <= 0) return { error: "Enter a positive amount left per main item, like 5.00." };
+  if (addonName && ac === null) return { error: "Add-ons sold must be a whole number." };
+  if (addonName && (acents === null || acents <= 0)) return { error: "Enter a positive amount left per add-on, or clear its name." };
+  return { main_count: n, main_cents: m, addon_count: ac, addon_cents: acents };
+}
+
+function syncAddonFields() {
+  const off = !$("addon").value.trim();
+  for (const id of ["addonCount", "addonDollars"]) $(id).disabled = off;
+}
+
+function clearResult(msg) {
+  check = null; checkSeq++; quoteSeq++; undoCount = null;
+  $("result").replaceChildren(el("p", { class: "empty", text: msg }));
+}
+
+async function runCheck(refresh = false) {
+  $("formErr").textContent = "";
+  const cuisine = $("cuisine").value.trim(), main = $("main").value.trim();
+  if (!cuisine || !main) { $("formErr").textContent = "Enter a truck category and a main item."; return; }
+  const v = inputs(); if (v.error) { $("formErr").textContent = v.error; return; }
+  const seq = ++checkSeq; check = null; undoCount = null;
+  const btn = $("checkBtn"); btn.disabled = true;
+  $("result").replaceChildren(el("p", { class: "empty" }, el("span", { class: "spinner" }), "Checking the organizer's application…"));
+  if (window.innerWidth < 760) $("result").scrollIntoView({ behavior: "smooth" });
+  const body = { event_id: $("event").value, cuisine, width_ft: 10, length_ft: Number($("length").value),
+                 main, addon: $("addon").value.trim() || null, refresh };
+  const r = await api("/api/check", body);
+  if (seq !== checkSeq) return;  // a field changed while we waited
+  btn.disabled = false;
+  if (!r.ok) return renderError(r.data);
+  check = r.data;
+  render();
+  if (["change_menu", "conditional"].includes(check.status)) quote();
+}
+
+async function quote() {
+  if (!check) return;
+  const v = inputs();
+  const q = $("quote");
+  if (v.error) { if (q) q.replaceChildren(el("p", { class: "err", text: v.error })); return; }
+  const seq = ++quoteSeq;
+  const r = await api("/api/quote", { check_id: check.check_id, ...v });
+  if (seq !== quoteSeq || !check) return;
+  if (!r.ok) {
+    if (r.status === 404) return clearResult("This check expired. Click Check my menu again.");
+    return $("quote")?.replaceChildren(el("p", { class: "err", text: r.data.message }));
+  }
+  renderQuote(r.data, v);
+}
+
+function evidenceBlock(open = false) {
+  const ev = events[check.event_id];
+  const det = el("details", open ? { open: "" } : {}, el("summary", { text: "See organizer rule" }));
+  for (const e of check.evidence) {
+    const href = e.source_id === "B" ? ev.event_url : check.source_url;
+    det.append(el("blockquote", {}, "“" + e.quote + "”",
+      el("small", {}, el("a", { href, target: "_blank", rel: "noopener", text: e.source_id === "B" ? "Event listing" : "Vendor application" }))));
+  }
+  det.append(el("p", { class: "meta" }, "Checked " + et(check.checked_at),
+    check.mode === "saved" ? el("span", { class: "saved", text: "Saved" }) : null,
+    " · ", el("a", { href: check.source_url, target: "_blank", rel: "noopener", text: "Open the application" }),
+    ". Menu items still need the organizer's approval."));
+  return det;
+}
+
+const HEAD = {
+  blocked: ["Not eligible", "This event doesn't accept your truck"],
+  verify: ["Confirm first", "Confirm with the organizer"],
+  change_menu: ["Menu conflict", "Change the menu"],
+  conditional: ["Looks possible", "Looks possible, pending approval"],
+};
+
+function render() {
+  const [badge, title] = HEAD[check.status];
+  const box = el("div", { class: "verdict" },
+    el("span", { class: "badge b-" + check.status, text: badge }),
+    el("h3", { text: title }),
+    el("p", { class: "reason", text: check.reason }));
+  if (check.status === "blocked") {
+    box.append(evidenceBlock(true), el("div", { class: "target" }, el("div", { class: "btns" },
+      el("button", { type: "button", text: "Check another event", onclick: () => $("event").focus() }))));
+  } else if (check.status === "verify") {
+    box.append(el("div", { class: "box amber", text: "We won't estimate until the fee and rules are confirmed." }),
+      el("div", { class: "btns" },
+        el("a", { href: check.source_url, target: "_blank", rel: "noopener", text: "Open application" }), " ",
+        el("button", { type: "button", text: "Retry", onclick: () => runCheck(true) })));
+    if (check.evidence.length) box.append(evidenceBlock());
+  } else {
+    box.append(el("div", { id: "quote" }, el("p", { class: "meta", text: "Calculating…" })));
+    if (check.conditions.length) box.append(el("div", { class: "box amber" }, el("b", { text: "Before you apply" }),
+      el("ul", { class: "conds" }, ...check.conditions.map(c => el("li", { text: c })))));
+    if (check.deposit_cents != null) box.append(el("p", { class: "meta", text: `${money(check.deposit_cents)} deposit at check-in, refundable under the organizer's conditions. Not included above.` }));
+    box.append(evidenceBlock(), el("p", { class: "scope", text: "Space fee only. Taxes, platform fees, labor and travel are not included. This is not a confirmed spot." }));
+  }
+  $("result").replaceChildren(box);
+}
+
+function renderQuote(q, v) {
+  const mainName = $("main").value.trim(), addonName = $("addon").value.trim();
+  const [plannedTxt] = balanceText(q.planned_cents);
+  const [adjTxt, adjCls] = balanceText(q.adjusted_cents);
+  const rows = [];
+  if (q.removed_cents > 0) {
+    rows.push(el("tr", {}, el("td", { text: "Your plan, after the " + money(check.fee_cents) + " space fee" }), el("td", { text: signed(q.planned_cents) })));
+    const why = check.addon_rule === "excluded" ? `${addonName} removed: not allowed here` : `${addonName} left out pending confirmation`;
+    rows.push(el("tr", {}, el("td", { text: why }), el("td", { class: "short", text: "−" + money(q.removed_cents) })));
+  } else {
+    rows.push(el("tr", {}, el("td", { text: "Space fee" }), el("td", { text: "−" + money(check.fee_cents) })));
+  }
+  rows.push(el("tr", { class: "total" }, el("td", { text: "After the space fee" }), el("td", { class: adjCls, text: adjTxt })));
+  const wrap = el("div", {}, el("table", { class: "receipt" }, el("tbody", {}, ...rows)));
+
+  const target = el("div", { class: "target" });
+  if (q.extra_main > 0) {
+    target.append(el("p", { text: `You're ${q.extra_main} ${plural(q.extra_main, mainName.toLowerCase())} away from covering the space fee.` }),
+      el("p", { class: "meta", text: `${v.main_count} of ${q.needed_main} planned at ${money(v.main_cents)} each${q.removed_cents && check.addon_rule === "excluded" ? ", without " + addonName.toLowerCase() : ""}.` }),
+      el("div", { class: "btns" },
+        el("button", { type: "button", text: `Try ${q.needed_main} ${plural(q.needed_main, mainName.toLowerCase())}`, onclick: () => { undoCount = v.main_count; $("mainCount").value = q.needed_main; quote(); } }),
+        el("button", { type: "button", text: "Adjust margins", onclick: () => $("mainDollars").focus() })));
+  } else {
+    target.append(el("p", { text: `${v.main_count} ${plural(v.main_count, mainName.toLowerCase())} cover the space fee.` }),
+      el("p", { class: "meta", text: `You need at least ${q.needed_main} at ${money(v.main_cents)} each.` }));
+    if (undoCount !== null) target.append(el("div", { class: "btns" },
+      el("button", { type: "button", text: `Undo (back to ${undoCount})`, onclick: () => { $("mainCount").value = undoCount; undoCount = null; quote(); } })));
+  }
+  wrap.append(target);
+  $("quote")?.replaceChildren(wrap);
+}
+
+function renderError(d) {
+  const ev = events[$("event").value];
+  $("result").replaceChildren(el("div", { class: "box red" },
+    el("p", { text: d.message || "Something went wrong." }),
+    el("div", { class: "btns" }, el("button", { type: "button", text: "Retry", onclick: () => runCheck(true) }), " ",
+      ev ? el("a", { href: ev.application_url, target: "_blank", rel: "noopener", text: "Open the application" }) : null)));
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); runCheck(false); });
+for (const n of document.querySelectorAll(".recheck")) n.addEventListener("input", () => {
+  syncAddonFields(); $("checkBtn").disabled = false;
+  if (check || $("result").querySelector(".spinner")) clearResult("Your event or menu changed. Click Check my menu again.");
+});
+for (const n of document.querySelectorAll(".num")) n.addEventListener("input", () => {
+  clearTimeout(timer); undoCount = null; timer = setTimeout(quote, 200);
+});
+syncAddonFields();
+loadEvents();
+</script>
+</body>
+</html>
