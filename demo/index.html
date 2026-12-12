@@ -103,6 +103,8 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
 .cover { width:100%; display:grid; place-items:center; color:var(--on-surface-var);
          background:linear-gradient(135deg,var(--surface-c-high),var(--surface-c-highest)); }
 .cover .ms { font-size:40px; }
+.cover { overflow:hidden; }
+.cover img { width:100%; height:100%; object-fit:cover; display:block; }
 .thumb { width:56px; height:56px; aspect-ratio:1; border-radius:var(--r-m); flex:none; }
 .chip { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px 0 8px; border-radius:var(--r-s); background:var(--surface-c-high); color:var(--on-surface); }
 .chip .ms { font-size:18px; }
@@ -128,7 +130,27 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
   .decision > .span { grid-column:1 / -1; }
   .checklist { columns:2; column-gap:24px; }
 }
-@media (max-width:839px) { .side .inputs { order:9; } .detail .side { display:contents; } .detail { display:flex; flex-direction:column; } .side .evcard { order:-2; } .decision { order:0; } }
+@media (max-width:839px) { .side .inputs { order:9; } .detail .side { display:contents; } .detail { display:flex; flex-direction:column; } .side .evcard { order:-2; } .main { order:0; } }
+.main { display:grid; gap:12px; align-content:start; min-width:0; }
+@media (min-width:600px) { .main { gap:16px; } }
+
+/* Tabs */
+.tabs { display:flex; border-bottom:1px solid var(--outline-var); overflow-x:auto; }
+.tab { flex:1; min-height:var(--tap); padding:0 16px; border:0; background:none; cursor:pointer; white-space:nowrap;
+       font:600 14px/20px var(--font); color:var(--on-surface-var); border-bottom:3px solid transparent; transition:color var(--dur) var(--ease); }
+.tab[aria-selected="true"] { color:var(--primary); border-bottom-color:var(--primary); }
+.tab:focus-visible { outline:3px solid var(--primary); outline-offset:-3px; }
+
+/* Vendor and contact rows */
+.rows { list-style:none; margin:0; padding:0; }
+.rows li { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 0; border-bottom:1px solid var(--outline-var); }
+.rows li:last-child { border-bottom:0; }
+.rows .grow { flex:1; min-width:0; }
+.letter { width:40px; height:40px; flex:none; border-radius:var(--r-s); background:var(--surface-c-high); color:var(--on-surface-var); display:grid; place-items:center; font:600 16px/1 var(--font); }
+.tag { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+.tag .ms { font-size:18px; }
+.map { width:100%; aspect-ratio:16/9; border:0; border-radius:var(--r-l); background:var(--surface-c-high); display:block; }
+.more { margin-left:-12px; }
 .inner > * + * { margin-top:12px; }
 .links { display:flex; flex-wrap:wrap; gap:0 4px; margin-left:-12px; }
 
@@ -217,7 +239,7 @@ md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-
 <script>
 const $ = id => document.getElementById(id);
 const API = "";  // same origin as Flask
-const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null, scenario:null, simErr:null };
+const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null, scenario:null, simErr:null, media:{}, intel:{} };
 let timer = null, snackTimer = null;
 
 // ---------- helpers ----------
@@ -232,6 +254,8 @@ const el = (tag, attrs = {}, ...kids) => {
   return n;
 };
 const icon = name => el("span", { class: "ms", "aria-hidden": "true", text: name });
+// Append like el() does: skip null/false so the page never shows the word "null".
+const put = (n, ...kids) => { for (const k of kids) if (k != null && k !== false) n.append(k); return n; };
 const money = c => "$" + (Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const signed = c => (c > 0 ? "+" : c < 0 ? "−" : "") + money(c);
 const balance = c => c < 0 ? money(c) + " short" : c === 0 ? "Covered exactly" : "+" + money(c);
@@ -259,9 +283,9 @@ const STATUS = {
 };
 const CHIP = { change_menu: ["warning", "Change menu"], conditional: ["warning", "With conditions"], blocked: ["block", "Not allowed"], verify: ["help", "Check with organizer"] };
 
-async function api(path, body) {
+async function api(path, body, ms = 60000) {
   const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try {
     const r = await fetch(API + path, { ...opts, signal: ctl.signal });
     const data = await r.json().catch(() => ({ error: "bad_response", message: "The server sent an unreadable reply." }));
@@ -301,10 +325,42 @@ async function loadEvents() {
   S.loadErr = null; S.events = {}; S.order = [];
   for (const e of r.data.events) { S.events[e.id] = e; S.order.push(e.id); }
   S.meta = r.data; route();
+  S.order.forEach(loadMedia);
+}
+
+// Cover images come from each event's listing. A missing image keeps the placeholder.
+async function loadMedia(id) {
+  const r = await api(`/api/events/${encodeURIComponent(id)}/media`);
+  if (r.ok && r.data.image_url) setMedia(id, r.data.image_url);
+}
+function setMedia(id, url) {
+  if (!url || S.media[id] === url) return;
+  S.media[id] = url;
+  document.querySelectorAll(`[data-cover="${CSS.escape(id)}"]`).forEach(n => n.replaceChildren(coverInner(id)));
+}
+function coverInner(id) {
+  if (!S.media[id]) return icon("festival");
+  const img = el("img", { src: S.media[id], alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+  img.addEventListener("error", () => { delete S.media[id]; img.replaceWith(icon("festival")); });
+  return img;
+}
+const cover = (id, cls) => el("div", { class: "cover " + cls, "data-cover": id, "aria-hidden": "true" }, coverInner(id));
+
+// Contacts, venue and listed vendors: one Tavily + Claude lookup per event and menu.
+const intelKey = () => { const p = plan(); return JSON.stringify([p.cuisine, p.main, p.addon]); };
+async function loadIntel(id, refresh = false) {
+  const key = intelKey(), p = plan();
+  S.intel[id] = { state: "loading", key };
+  refreshView(id);
+  const r = await api("/api/intel", { event_id: id, cuisine: p.cuisine, main: p.main, addon: p.addon || null, refresh }, 90000);
+  if (S.intel[id]?.key !== key) return;
+  S.intel[id] = r.ok ? { state: "ok", key, data: r.data } : { state: "err", key, message: r.data.message };
+  if (r.ok) setMedia(id, r.data.image_url);
+  refreshView(id);
 }
 
 function runAll() {
-  S.runSeq++; S.quoteSeq++; S.checks = {}; S.quotes = {}; S.failures = {}; S.undo = null;
+  S.runSeq++; S.quoteSeq++; S.checks = {}; S.quotes = {}; S.failures = {}; S.undo = null; S.intel = {};
   const seq = S.runSeq;
   S.order.forEach(id => checkOne(id, seq));
 }
@@ -347,21 +403,26 @@ window.addEventListener("hashchange", route);
 
 function route() {
   const h = location.hash || "#/";
-  const m = h.match(/^#\/event\/(.+)$/);
+  const c = current();
   $("back").hidden = h === "#/" || h === "";
   $("editBtn").hidden = h === "#/" || h === "";
+  if ((c.page === "events" || c.page === "detail") && !S.plan) return go("#/");
+  if (c.page === "detail" && S.events[c.id]) {
+    if ($("view").dataset.detail === c.id && $("decision")) { syncTabs(c.tab); return renderDecision(c.id); }  // tab switch only
+    window.scrollTo(0, 0);
+    return viewDetail(c.id);
+  }
   window.scrollTo(0, 0);
-  if ((h === "#/events" || m) && !S.plan) return go("#/");
-  if (h === "#/events") return viewEvents();
-  if (m && S.events[decodeURIComponent(m[1])]) return viewDetail(decodeURIComponent(m[1]));
+  delete $("view").dataset.detail;
+  if (c.page === "events") return viewEvents();
   viewForm();
 }
 $("back").addEventListener("click", () => go(location.hash.startsWith("#/event/") ? "#/events" : "#/"));
 $("editBtn").addEventListener("click", () => go("#/"));
 
 function current() {
-  const m = (location.hash || "").match(/^#\/event\/(.+)$/);
-  return m ? { page: "detail", id: decodeURIComponent(m[1]) } : { page: location.hash === "#/events" ? "events" : "form" };
+  const m = (location.hash || "").match(/^#\/event\/([^/]+)(?:\/(simulation|competition|visit))?$/);
+  return m ? { page: "detail", id: decodeURIComponent(m[1]), tab: m[2] || "decision" } : { page: location.hash === "#/events" ? "events" : "form" };
 }
 function refreshView(id, err) {
   const c = current();
@@ -476,7 +537,7 @@ function eventCard(id) {
   }
   return el("button", { type: "button", class: "ev", "aria-disabled": String(!ready),
                         onclick: () => ready && go("#/event/" + encodeURIComponent(id)) },
-    el("div", { class: "cover" }, icon("festival")),
+    cover(id, ""),
     !ready ? el("md-linear-progress", { indeterminate: true, "aria-label": "Checking " + e.name }) : null,
     el("div", { class: "body" },
       el("div", { class: "row" }, el("span", { class: "b-m var", text: `${e.city} · ${dates(e)}` }), chip),
@@ -498,8 +559,8 @@ function viewDetail(id) {
   const side = el("aside", { class: "side" },
     el("section", { class: "card evcard" },
       el("div", { class: "evhead" },
-        el("div", { class: "cover thumb", "aria-hidden": "true" }, icon("festival")),
-        el("div", { class: "cover cover-wide", "aria-hidden": "true" }, icon("festival")),
+        cover(id, "thumb"),
+        cover(id, "cover-wide"),
         el("div", { class: "inner" },
           el("h1", { class: "t-m", text: e.name }),
           el("p", { class: "b-m var", text: `${e.city} · ${dates(e)}` }),
@@ -507,14 +568,6 @@ function viewDetail(id) {
           el("div", { class: "links" },
             el("md-text-button", { href: e.event_url, target: "_blank" }, "Event listing"),
             el("md-text-button", { href: e.application_url, target: "_blank" }, "Vendor application"))))),
-    e.contact_email ? el("section", { class: "card contact" },
-      el("h2", { class: "t-m", text: "Contact the organizer" }),
-      el("p", { class: "b-m var", text: e.organizer }),
-      el("md-filled-tonal-button", { href: `mailto:${e.contact_email}?subject=${encodeURIComponent("Food truck vendor question: " + e.name)}` },
-        (() => { const i = icon("mail"); i.setAttribute("slot", "icon"); return i; })(), e.contact_email),
-      el("p", { class: "b-m var" }, "Found by Tavily on the ",
-        el("a", { href: e.contact_source_url, target: "_blank", rel: "noopener", text: "organizer's page" }),
-        ". Ask about open spots and menu approval before you pay.")) : null,
     el("section", { class: "card inputs" },
       el("div", {}, el("h2", { class: "t-m", text: "Your inputs" }),
         el("p", { class: "b-m var", text: `${cap(p.cuisine)} · 10 × ${p.length_ft} ft. Numbers update the estimate right away.` })),
@@ -529,8 +582,19 @@ function viewDetail(id) {
           numField("d-addonCount", "Sold", p.addon_count, { inputmode: "numeric" }),
           numField("d-addonDollars", "Left per sale", dollars(p.addon_cents), { inputmode: "decimal", "prefix-text": "$" }))) : null,
       el("md-text-button", { onclick: () => go("#/") }, "Change truck or menu")));
-  v.replaceChildren(el("div", { class: "detail" }, side, el("div", { class: "decision", id: "decision" })));
+  const tabs = el("nav", { class: "tabs", role: "tablist", "aria-label": "Event sections" },
+    ...TABS.map(([key, label]) => el("button", { type: "button", class: "tab", role: "tab", "data-tab": key,
+      onclick: () => go("#/event/" + encodeURIComponent(id) + (key === "decision" ? "" : "/" + key)) }, label)));
+  v.dataset.detail = id;
+  v.replaceChildren(el("div", { class: "detail" }, side, el("div", { class: "main" }, tabs, el("div", { class: "decision", id: "decision" }))));
+  syncTabs(current().tab);
+  if (S.intel[id]?.key !== intelKey()) loadIntel(id);
   renderDecision(id);
+}
+
+const TABS = [["decision", "Decision"], ["simulation", "Simulation"], ["competition", "Competition"], ["visit", "Contacts & directions"]];
+function syncTabs(tab) {
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
 }
 
 function onNumInput() {
@@ -561,6 +625,10 @@ function renderDecision(id, numErr) {
   }
   const st = $("d-status");
   if (st) st.textContent = c ? `Checked ${et(c.checked_at)}${c.mode === "saved" ? " · Saved check" : ""}` : "";
+  const tab = current().tab;
+  if (tab === "competition") return box.replaceChildren(...competitionTab(id));
+  if (tab === "visit") return box.replaceChildren(...visitTab(id));
+  if (tab === "simulation") return box.replaceChildren(...simulationTab(id, numErr));
 
   if (f) {
     box.replaceChildren(el("section", { class: "card state span" },
@@ -600,7 +668,7 @@ function renderDecision(id, numErr) {
     const qq = S.quotes[id];
     if (numErr || qq?.err) parts.push(el("section", { class: "card" }, el("p", { class: "b-m neg", text: numErr || qq.err })));
     else if (!qq) parts.push(el("section", { class: "card" }, el("md-linear-progress", { indeterminate: true, "aria-label": "Calculating" }), el("p", { class: "b-m var", text: "Working out the figures…" })));
-    else parts.push(moneyCard(c, qq.q, qq.v), breakEvenCard(c, qq.q, qq.v), simCard(c, qq.q, qq.v));
+    else parts.push(moneyCard(c, qq.q, qq.v), breakEvenCard(c, qq.q, qq.v), simSummary(id, qq.q));
   } else if (c.status === "verify") {
     parts.push(el("section", { class: "card span" },
       el("h2", { class: "t-m", text: "What to do next" }),
@@ -615,6 +683,7 @@ function renderDecision(id, numErr) {
       el("md-text-button", { onclick: () => go("#/events") }, "Check another event")));
   }
   if (c.conditions.length && c.status !== "blocked") parts.push(checklistCard(c));
+  if (c.status !== "blocked") parts.push(competitionSummary(id));
   parts.push(evidenceCard(c, e));
   box.replaceChildren(...parts);
 }
@@ -650,13 +719,13 @@ function breakEvenCard(c, q, v) {
     el("span", { class: "fl l-m var", text: `${v.main_count} planned` }));
   const card = el("section", { class: "card" }, el("h2", { class: "t-m", text: "Break-even" }));
   if (q.extra_main > 0) {
-    card.append(el("p", { class: "d-s", text: `You're ${q.extra_main} ${item(q.extra_main)} away` }), meter,
+    put(card, el("p", { class: "d-s", text: `You're ${q.extra_main} ${item(q.extra_main)} away` }), meter,
       el("p", { class: "b-m var", text: `At ${money(v.main_cents)} each${q.removed_cents && c.addon_rule === "excluded" ? ", without " + plan().addon.toLowerCase() : ""}.` }),
       el("div", { class: "btns" },
         el("md-filled-tonal-button", { onclick: () => tryTarget(q.needed_main, v.main_count) }, `Try ${q.needed_main} ${item(q.needed_main)}`),
         el("md-text-button", { onclick: () => $("d-mainDollars")?.focus() }, "Adjust margins")));
   } else {
-    card.append(el("p", { class: "d-s", text: `${v.main_count} ${item(v.main_count)} cover it` }), meter,
+    put(card, el("p", { class: "d-s", text: `${v.main_count} ${item(v.main_count)} cover it` }), meter,
       el("p", { class: "b-m var", text: `You need at least ${q.needed_main} at ${money(v.main_cents)} each.` }));
   }
   return card;
@@ -667,6 +736,35 @@ function tryTarget(n, prev) {
   showSnack(`Trying ${n} ${plural(n, plan().main.toLowerCase())}`, "Undo", () => {
     S.plan.main_count = S.undo; setNum("d-mainCount", S.undo); S.undo = null; requoteAll();
   });
+}
+
+function simSummary(id, q) {
+  const sim = q.simulation, sc = scenario();
+  const line = S.simErr ? "Your simulation range needs fixing."
+    : sim ? `${sim.covered.toLocaleString("en-US")} of ${sim.runs.toLocaleString("en-US")} scenarios cover the space fee, between ${sc.low} and ${sc.high} ${plural(2, plan().main.toLowerCase())}.`
+    : "Running scenarios…";
+  return el("section", { class: "card span" },
+    el("h2", { class: "t-m", text: "What if sales vary?" }),
+    el("p", { class: "b-m var", text: line }),
+    el("md-text-button", { class: "more", onclick: () => go(tabUrl(id, "simulation")) }, "See simulation"));
+}
+
+function simulationTab(id, numErr) {
+  const e = S.events[id], c = S.checks[id], f = S.failures[id], qq = S.quotes[id];
+  const state = (ic, title, text, ...btns) => [el("section", { class: "card state span" },
+    el("div", { class: "spot" + (ic === "error" ? " bad" : "") }, icon(ic)), el("h2", { class: "t-l", text: title }),
+    el("p", { class: "b-m var", text }), btns.length ? el("div", { class: "btns" }, ...btns) : null)];
+  if (f) return state("error", "We couldn't check this event", f.message || "Something went wrong.",
+    el("md-filled-button", { onclick: () => retry(id) }, "Retry"));
+  if (!c) return [el("section", { class: "card state span" }, el("md-linear-progress", { indeterminate: true, "aria-label": "Checking" }),
+    el("h2", { class: "t-l", text: "Checking the organizer's application…" }))];
+  const back = el("md-text-button", { onclick: () => go("#/event/" + encodeURIComponent(id)) }, "Back to the decision");
+  if (c.status === "blocked") return state("block", "No simulation for this event", "This event doesn't accept your truck, so there's nothing to simulate.", back);
+  if (c.status === "verify") return state("help", "No simulation yet", "The space fee isn't confirmed, so we can't simulate it. Check with the organizer first.", back);
+  if (numErr || qq?.err) return [el("section", { class: "card span" }, el("p", { class: "b-m neg", text: numErr || qq.err }))];
+  if (!qq) return [el("section", { class: "card span" }, el("md-linear-progress", { indeterminate: true, "aria-label": "Calculating" }),
+    el("p", { class: "b-m var", text: "Working out the figures…" }))];
+  return [simCard(c, qq.q, qq.v)];
 }
 
 function simCard(c, q, v) {
@@ -682,11 +780,11 @@ function simCard(c, q, v) {
     el("div", { class: "sim-fields" },
       simField("d-simLow", "Slow turnout", sc.low), simField("d-simLikely", "Most likely", sc.likely), simField("d-simHigh", "Strong turnout", sc.high)));
   const res = el("div", { id: "simResult", class: "stack" });
-  card.append(res);
-  if (S.simErr) { res.append(el("p", { class: "b-m neg", text: S.simErr })); return card; }
-  if (!sim) { res.append(el("p", { class: "b-m var", text: "Running scenarios…" })); return card; }
+  put(card, res);
+  if (S.simErr) { put(res, el("p", { class: "b-m neg", text: S.simErr })); return card; }
+  if (!sim) { put(res, el("p", { class: "b-m var", text: "Running scenarios…" })); return card; }
   const pct = Math.round(sim.covered / sim.runs * 100);
-  res.append(
+  put(res, 
     el("div", { class: "sim-head" },
       el("p", { class: "d-s" + (pct < 50 ? " neg" : ""), text: `${sim.covered.toLocaleString("en-US")} of ${sim.runs.toLocaleString("en-US")}` }),
       el("p", { class: "b-l", text: `scenarios cover the ${money(c.fee_cents)} space fee (${pct}%).` })),
@@ -727,10 +825,168 @@ function evidenceCard(c, e) {
 
 function retry(id) { checkOne(id, S.runSeq, true); }
 
+// ---------- competition and visit tabs ----------
+const tabUrl = (id, tab) => "#/event/" + encodeURIComponent(id) + "/" + tab;
+function intelState(id, what) {
+  const it = S.intel[id];
+  if (!it || it.state === "loading") return el("section", { class: "card state span" },
+    el("md-linear-progress", { indeterminate: true, "aria-label": "Searching" }),
+    el("h2", { class: "t-l", text: `Searching the web for ${what}…` }),
+    el("p", { class: "b-m var", text: "Tavily reads the event's pages. This takes about 20 seconds." }));
+  if (it.state === "err") return el("section", { class: "card state span" },
+    el("div", { class: "spot bad" }, icon("error")),
+    el("h2", { class: "t-l", text: `We couldn't look up ${what}` }),
+    el("p", { class: "b-m var", text: it.message || "Something went wrong." }),
+    el("md-filled-button", { onclick: () => loadIntel(id, true) }, "Retry"));
+  return null;
+}
+// A source page that does not open right now is shown as text, never as a broken link.
+const offline = url => Object.values(S.intel).some(it => it.data?.offline_links?.includes(url));
+const sourceLink = (url, text = "Source") => offline(url)
+  ? el("span", { class: "var", title: url, text: text === "Source" ? "Source page offline" : text + " (page offline)" })
+  : el("a", { href: url, target: "_blank", rel: "noopener", text });
+const freshness = d => `Found with Tavily · ${et(d.fetched_at)}${d.mode === "saved" ? " · Saved" : ""}`;
+
+function clashWords(id) {
+  const d = S.intel[id]?.data; if (!d) return null;
+  const now = d.vendors.filter(v => v.same_edition), past = d.vendors.filter(v => !v.same_edition);
+  const pool = now.length ? now : past;
+  const direct = pool.filter(v => v.overlap === "direct").length, partial = pool.filter(v => v.overlap === "partial").length;
+  const which = now.length ? "listed" : "earlier";
+  let line;
+  if (!pool.length) line = "No vendor list is published for this event yet.";
+  else if (direct) line = `${direct} ${which} ${plural(direct, "vendor")} ${direct === 1 ? "sells" : "sell"} food like yours.`;
+  else if (partial) line = `No ${which} vendor sells your main item. ${partial} ${partial === 1 ? "overlaps" : "overlap"} with your menu.`;
+  else line = `No ${which} vendor sells food like yours.`;
+  return { now, past, pool, direct, partial, line };
+}
+
+function competitionSummary(id) {
+  const w = clashWords(id), it = S.intel[id];
+  const line = w ? w.line : it?.state === "err" ? "We couldn't look up the listed vendors." : "Looking up the vendors already listed…";
+  return el("section", { class: "card span" },
+    el("h2", { class: "t-m", text: "Competition" }),
+    el("p", { class: "b-m var", text: line }),
+    el("md-text-button", { class: "more", onclick: () => go(tabUrl(id, "competition")) }, "See competition"));
+}
+
+function vendorRows(list) {
+  const TAG = { direct: ["warning", "Same food", "warn"], partial: ["info", "Overlaps", "var"] };
+  const row = v => { const t = TAG[v.overlap]; return el("li", {},
+    el("span", { class: "letter", "aria-hidden": "true", text: v.name[0].toUpperCase() }),
+    el("span", { class: "grow" }, el("span", { class: "b-l", text: v.name }), el("br"),
+      el("span", { class: "b-m var", text: v.overlap === "unknown" ? "Menu not clear from the name" : "Likely sells " + v.sells.toLowerCase() })),
+    t ? el("span", { class: "tag l-m " + t[2] }, icon(t[0]), t[1]) : null); };
+  const rest = list.length - 5, first = rest >= 2 ? list.slice(0, 5) : list;
+  const ul = el("ul", { class: "rows" }, ...first.map(row));
+  if (rest < 2) return [ul];
+  const btn = el("md-text-button", { class: "more", onclick: () => { ul.append(...list.slice(5).map(row)); btn.remove(); } }, `${rest} more`);
+  return [ul, btn];
+}
+
+function competitionTab(id) {
+  const wait = intelState(id, "listed vendors"); if (wait) return [wait];
+  const d = S.intel[id].data, w = clashWords(id), e = S.events[id];
+  if (!w.pool.length) return [el("section", { class: "card state span" },
+    el("div", { class: "spot" }, icon("storefront")),
+    el("h2", { class: "t-l", text: "No vendor list yet" }),
+    el("p", { class: "b-m var", text: "The organizer hasn't published who is selling. Ask them which trucks are confirmed." }),
+    el("md-text-button", { onclick: () => go(tabUrl(id, "visit")) }, "See organizer contacts"))];
+  const lead = el("section", { class: "card span" },
+    el("h2", { class: "t-m", text: w.now.length ? "Vendors already listed" : "Vendors at earlier editions" }),
+    el("p", { class: "b-m var", text: freshness(d) + ". Lists change until the event." }),
+    el("p", { class: "d-s", text: `${w.direct} of ${w.pool.length}` }),
+    el("p", { class: "b-l", text: w.line }),
+    w.now.length ? null : el("p", { class: "b-m warn", text: `No list for ${dates(e)} yet. These names come from an earlier date.` }),
+    ...vendorRows(w.pool),
+    el("p", { class: "b-m var" }, "What each vendor sells is judged from its name. ", sourceLink(w.pool[0].source_url, "Open the vendor list")));
+  const out = [lead];
+  if (w.now.length && w.past.length) out.push(el("section", { class: "card span" },
+    el("h2", { class: "t-m", text: "Earlier editions" }),
+    el("p", { class: "b-m var", text: `${w.past.length} ${plural(w.past.length, "vendor")} listed for other dates of this event.` }),
+    ...vendorRows(w.past)));
+  return out;
+}
+
+function mailto(id, email) {
+  const e = S.events[id], c = S.checks[id], p = plan();
+  const asks = [...(c?.conditions || []).map(t => `- ${t}`)];
+  if (p.addon && c && c.addon_rule !== "allowed") asks.push(`- Whether I can sell ${p.addon.toLowerCase()}`);
+  if (!asks.length) asks.push("- Whether a space is still open for my truck");
+  const body = `Hello,\n\nI run a ${p.cuisine.toLowerCase()} and plan to apply for ${e.name} (${dates(e)}). ` +
+    `I need a 10 × ${p.length_ft} ft space and my main item is ${p.main.toLowerCase()}.\n\nCould you confirm:\n${asks.join("\n")}\n\nThank you.`;
+  return `mailto:${email}?subject=${encodeURIComponent("Vendor question: " + e.name)}&body=${encodeURIComponent(body)}`;
+}
+
+// The organizer email saved with the event list, verified when the list was built.
+const listedContact = e => e.contact_email ? { name: e.organizer || null, role: "Organizer", email: e.contact_email, phone: null, source_url: e.contact_source_url } : null;
+
+function contactsCard(id, d) {
+  const e = S.events[id], list = [...(d?.contacts || [])], saved = listedContact(e);
+  if (saved && !list.some(c => (c.email || "").toLowerCase() === saved.email.toLowerCase())) list.push(saved);
+  const firstEmail = list.find(c => c.email);
+  const contacts = el("section", { class: "card" },
+    el("h2", { class: "t-m", text: "Organizer contacts" }),
+    d ? el("p", { class: "b-m var", text: freshness(d) }) : null);
+  if (list.length) {
+    put(contacts, el("ul", { class: "rows" }, ...list.map(c => el("li", {},
+      el("span", { class: "letter", "aria-hidden": "true" }, icon(c.email ? "mail" : "call")),
+      el("span", { class: "grow" },
+        el("span", { class: "b-l", text: c.name || c.role }), el("br"),
+        el("span", { class: "b-m var" }, c.name ? c.role + " · " : "",
+          c.email ? el("a", { href: "mailto:" + c.email, text: c.email }) : null, c.email && c.phone ? " · " : "",
+          c.phone ? el("a", { href: "tel:" + c.phone.replace(/[^\d+]/g, ""), text: c.phone }) : null,
+          " · ", sourceLink(c.source_url)))))));
+    if (firstEmail) put(contacts, 
+      el("md-filled-button", { href: mailto(id, firstEmail.email) }, "Email the organizer"),
+      el("p", { class: "b-m var", text: "Opens a draft with your truck, space and open questions filled in." }));
+  } else put(contacts, 
+    el("p", { class: "b-l", text: "No organizer email or phone found on the event's pages." }),
+    el("md-text-button", { class: "more", href: e.application_url, target: "_blank" }, "Ask through the application"));
+  return contacts;
+}
+
+function visitTab(id) {
+  const wait = intelState(id, "contacts and directions");
+  if (wait) return S.intel[id]?.state === "err" ? [wait, contactsCard(id, null)] : [wait];
+  const d = S.intel[id].data, e = S.events[id];
+  const contacts = contactsCard(id, d);
+  const v = d.venue, there = el("section", { class: "card" }, el("h2", { class: "t-m", text: "Getting there" }));
+  if (v) {
+    put(there, 
+      el("p", { class: "b-l", text: v.name || v.address }),
+      v.name && v.address ? el("p", { class: "b-m var", text: v.address }) : null,
+      v.address ? null : el("p", { class: "b-m warn", text: "No street address found. The map uses the venue name." }),
+      d.map_embed_url ? el("iframe", { class: "map", src: d.map_embed_url, title: "Map of " + (v.name || v.address), loading: "lazy", referrerpolicy: "no-referrer-when-downgrade" }) : null,
+      el("div", { class: "btns" },
+        d.directions_url ? el("md-filled-tonal-button", { href: d.directions_url, target: "_blank" }, "Get directions") : null,
+        v.address ? el("md-text-button", { onclick: () => copyText(v.address) }, "Copy address") : null));
+    if (v.notes.length) put(there, el("h3", { class: "l-l", text: "For vendors", style: "margin-bottom:0" }),
+      ...v.notes.flatMap(n => [el("p", { class: "b-l", text: n.text }), el("p", { class: "quote" }, "“" + n.quote + "” ", sourceLink(n.source_url))]));
+  } else put(there, 
+    el("p", { class: "b-l", text: "No venue found on the event's pages." }),
+    el("md-text-button", { class: "more", href: e.event_url, target: "_blank" }, "Open the event listing"));
+  return [contacts, there];
+}
+
+// Clipboard: the async API needs a secure page (localhost is fine, a LAN IP is not), so fall back.
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {
+      const t = el("textarea", { style: "position:fixed;opacity:0" }); t.value = text; document.body.append(t);
+      t.select(); const ok = document.execCommand("copy"); t.remove();
+      if (!ok) throw new Error("copy refused");
+    }
+    showSnack("Address copied");
+  } catch { showSnack("Couldn't copy. The address is: " + text); }
+}
+
 // ---------- snackbar ----------
 function showSnack(msg, action, fn) {
   const s = $("snack"); clearTimeout(snackTimer);
-  s.replaceChildren(el("span", { class: "b-m", text: msg }), el("md-text-button", { onclick: () => { hideSnack(); fn(); } }, action));
+  s.replaceChildren(el("span", { class: "b-m", style: action ? "" : "padding-right:8px", text: msg }),
+    ...(action ? [el("md-text-button", { onclick: () => { hideSnack(); fn(); } }, action)] : []));
   s.hidden = false; snackTimer = setTimeout(hideSnack, 6000);
 }
 function hideSnack() { $("snack").hidden = true; }

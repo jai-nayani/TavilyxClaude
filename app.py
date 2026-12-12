@@ -1,4 +1,4 @@
-"""TruckMath backend: three JSON routes plus the page, if the frontend has built one."""
+"""TruckMath backend: JSON routes plus the page, if the frontend has built one."""
 
 import json
 import os
@@ -11,7 +11,8 @@ from flask import Flask, jsonify, request, send_from_directory
 ROOT = pathlib.Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
-import retrieval  # noqa: E402  (needs env loaded first)
+import intel  # noqa: E402  (needs env loaded first)
+import retrieval  # noqa: E402
 import rules  # noqa: E402
 
 app = Flask(__name__, static_folder=None)
@@ -85,6 +86,45 @@ def fixture_files(name):
 def events():
     data, _ = load_events()
     return jsonify({"events": data["events"], "origin": data["origin"], "compiled_at": data["compiled_at"]})
+
+
+@app.get("/api/events/<event_id>/media")
+def media(event_id):
+    """The event's cover image, read from its listing with Tavily Extract."""
+    _, by_id = load_events()
+    event = by_id.get(event_id)
+    if event is None:
+        return error("unknown_event", "Pick one of the listed events.", 404)
+    try:
+        return jsonify({"event_id": event_id, "image_url": intel.event_page(event)["image_url"]})
+    except Exception as exc:
+        app.logger.warning("media failed for %s: %s", event_id, type(exc).__name__)
+        return jsonify({"event_id": event_id, "image_url": None})
+
+
+@app.post("/api/intel")
+def event_intel():
+    """Contacts, venue, directions and the vendors already listed for one event."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return error("invalid_input", "Send a JSON object.", 400)
+    if type(body.get("refresh", False)) is not bool:
+        return error("invalid_input", "refresh must be true or false.", 400)
+    _, by_id = load_events()
+    event = by_id.get(body.get("event_id")) if isinstance(body.get("event_id"), str) else None
+    if event is None:
+        return error("unknown_event", "Pick one of the listed events.", 404)
+    try:
+        profile = {"cuisine": _text(body, "cuisine"), "main": _text(body, "main"),
+                   "addon": _text(body, "addon", required=False)}
+    except ValueError as exc:
+        return error("invalid_input", str(exc), 400)
+    try:
+        return jsonify(intel.build(event, profile, refresh=bool(body.get("refresh"))))
+    except Exception as exc:
+        app.logger.warning("intel failed for %s: %s", event["id"], type(exc).__name__)
+        return error("intel_unavailable",
+                     "We couldn't look up this event's contacts and vendors. Please retry.", 503)
 
 
 def _text(body, key, required=True, limit=80):
