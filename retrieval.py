@@ -35,7 +35,7 @@ def _norm_url(url):
 
 def _cache_path(event):
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    key = hashlib.sha256(f"{event['application_url']}|{day}".encode()).hexdigest()[:16]
+    key = hashlib.sha256(f"full-text-v2|{event['application_url']}|{day}".encode()).hexdigest()[:16]
     return CACHE / f"{event['id']}-{key}.json"
 
 
@@ -46,7 +46,15 @@ PRIORITY = re.compile(r"\$\s?\d|prices?\b|not sell|may not|reserved for|no [a-z 
 def excerpt(text, limit=EXCERPT_LIMIT):
     """Keep price rows and rule sentences first, then other relevant lines, each with one line
     of context so table headers stay with their rows. Output keeps the page order."""
-    lines = [ln.rstrip() for ln in (text or "").splitlines()]
+    # Flattened pages sometimes arrive as a single line longer than the prompt budget.
+    lines = []
+    for line in (text or "").splitlines():
+        while len(line) > 1400:
+            cut = line.rfind(" ", 900, 1400)
+            cut = cut + 1 if cut >= 0 else 1400
+            lines.append(line[:cut].rstrip())
+            line = line[cut:]
+        lines.append(line.rstrip())
     keep, size = set(), 0
     for pattern in (PRIORITY, KEYWORDS):
         for i, ln in enumerate(lines):
@@ -90,13 +98,20 @@ def fetch(event, refresh=False):
             u = _norm_url(r.get("url"))
             text = r.get("raw_content") or r.get("content") or ""
             if u == app_url:
-                found["A"] = text
+                # A search summary can omit menu restrictions even when it mentions a fee.
+                found["A"] = r.get("raw_content") or ""
             elif u == event_url:
                 found["B"] = text
     except Exception as exc:  # network, quota or timeout; fall through to extract
         via.append(f"search_failed:{type(exc).__name__}")
 
-    missing = [k for k in ("A", "B") if "$" not in found[k]]
+    missing = []
+    price_rows = (ln for ln in found["A"].splitlines() if "application fee" not in ln.lower())
+    if (not any(re.search(r"\$\s*\d", row) for row in price_rows)
+            or not re.search(r"truck|trailer", found["A"], re.I)):
+        missing.append("A")
+    if not found["B"].strip():
+        missing.append("B")
     if missing:
         urls = {"A": event["application_url"], "B": event["event_url"]}
         try:
@@ -111,6 +126,8 @@ def fetch(event, refresh=False):
         except Exception as exc:
             via.append(f"extract_failed:{type(exc).__name__}")
 
+    if "A" in missing and found["A"] and not re.search(r"truck|trailer", found["A"], re.I):
+        raise RetrievalError("The application text is incomplete.")
     if not found["A"].strip():
         raise RetrievalError("Could not read the organizer's application.")
 

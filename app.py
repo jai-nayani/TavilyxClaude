@@ -19,9 +19,30 @@ CHECKS = {}  # check_id -> stored decision; in memory, cleared on restart
 LENGTHS = {20, 30, 40, 50}
 
 
+class EventListError(Exception):
+    pass
+
+
+@app.errorhandler(EventListError)
+def events_unavailable(_exc):
+    return error("events_unavailable", "Could not load the event list. Check data/events.json.", 503)
+
+
 def load_events():
-    data = json.loads((ROOT / "data" / "events.json").read_text())
-    return data, {e["id"]: e for e in data["events"]}
+    try:
+        data = json.loads((ROOT / "data" / "events.json").read_text())
+        rows = data["events"]
+        if not isinstance(rows, list) or data["origin"] not in ("manual", "list") or not data["compiled_at"]:
+            raise ValueError("Invalid event index")
+        keys = ("id", "name", "city", "start_date", "end_date", "application_url", "event_url")
+        if any(not isinstance(e[k], str) or not e[k].strip() for e in rows for k in keys):
+            raise ValueError("Invalid event entry")
+        by_id = {e["id"]: e for e in rows}
+        if len(by_id) != len(rows):
+            raise ValueError("Duplicate event ID")
+        return data, by_id
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise EventListError from exc
 
 
 def error(code, message, status):
@@ -82,6 +103,10 @@ def check():
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return error("invalid_input", "Send a JSON object.", 400)
+    if not isinstance(body.get("event_id"), str) or not body["event_id"].strip():
+        return error("invalid_input", "event_id must be a nonempty string.", 400)
+    if type(body.get("refresh", False)) is not bool:
+        return error("invalid_input", "refresh must be true or false.", 400)
     _, by_id = load_events()
     event = by_id.get(body.get("event_id"))
     if event is None:
@@ -94,9 +119,9 @@ def check():
             "width_ft": body.get("width_ft"),
             "length_ft": body.get("length_ft"),
         }
-        if profile["width_ft"] != 10 or isinstance(profile["width_ft"], bool):
+        if type(profile["width_ft"]) is not int or profile["width_ft"] != 10:
             raise ValueError("width_ft must be 10.")
-        if profile["length_ft"] not in LENGTHS or isinstance(profile["length_ft"], bool):
+        if type(profile["length_ft"]) is not int or profile["length_ft"] not in LENGTHS:
             raise ValueError("length_ft must be 20, 30, 40 or 50.")
     except ValueError as exc:
         return error("invalid_input", str(exc), 400)
@@ -115,7 +140,7 @@ def check():
         return error("decision_unavailable",
                      "We read the application but couldn't check the menu. Please retry or open it directly.", 503)
 
-    decision = rules.verify(analysis, fetched["sources"], profile["addon"])
+    decision = rules.verify(analysis, fetched["sources"], profile["addon"], profile["length_ft"])
     check_id = uuid.uuid4().hex[:12]
     result = {
         "check_id": check_id,
@@ -136,7 +161,9 @@ def quote():
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return error("invalid_input", "Send a JSON object.", 400)
-    stored = CHECKS.get(body.get("check_id"))
+    if not isinstance(body.get("check_id"), str) or not body["check_id"].strip():
+        return error("invalid_input", "check_id must be a nonempty string.", 400)
+    stored = CHECKS.get(body["check_id"])
     if stored is None:
         return error("unknown_check", "Run the menu check again.", 404)
     try:

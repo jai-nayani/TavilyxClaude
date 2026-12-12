@@ -56,6 +56,7 @@ fee_cents: the base truck or trailer fee for the smallest listed size that fits 
 before tax and platform fees. A $0 application display is not a booth fee.
 Fees for other vendor types (non-food vendors, tents, crafts) do not conflict with the truck fee.
 An add-on the terms never mention is "unknown", not a conflict.
+For each price quote include the truck row label, size if listed, and dollar amount on its own row.
 Return each evidence quote as an exact short span copied from source A (application) or
 B (event listing): one for the fee row, one for each ban or exclusion, the deposit and each condition.
 Use null for unsupported monetary amounts. Never predict attendance, compute earnings, promise
@@ -105,13 +106,42 @@ def _norm(text):
     return _SPACE.sub("", _STRIP.sub(" ", (text or "").lower()))
 
 
-def verify(analysis, sources, addon):
+_PRICE = re.compile(r"\$\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d|[.,]\d)")
+_SIZE = re.compile(r"(?<!\d)10\s*(?:ft|')?\s*[x×]\s*(\d+)", re.I)
+
+
+def _matches_price(quote, cents, source, length_ft=None):
+    """Require the exact amount in the excerpt. Reject ambiguous multi-price spans."""
+    if cents is None or cents < 0:
+        return False
+    # A shorter price substring such as "$65" must not match "$650".
+    if not re.search(re.escape(_norm(quote)) + r"(?!\d|[.,]\d)", source):
+        return False
+    sizes = _SIZE.findall(quote)
+    if length_ft is not None and sizes and any(s != str(length_ft) for s in sizes):
+        return False
+    if length_ft is not None and not re.search(r"truck|trailer|space|booth|vendor|footprint|10\s*[x×]", quote, re.I):
+        return False
+    if length_ft is not None and re.search(r"application\s+fee", quote, re.I):
+        return False
+    amounts = {int(dollars.replace(",", "")) * 100 + int(frac.ljust(2, "0"))
+               for dollars, frac in _PRICE.findall(quote) if len(dollars) < 24}
+    return amounts == {cents}
+
+
+def verify(analysis, sources, addon, length_ft=None):
     """Drop evidence that is not in the sources, then downgrade unsupported decisions.
     Returns a plain dict of business fields."""
     a = analysis.model_dump() if hasattr(analysis, "model_dump") else dict(analysis)
     normalized = {k: _norm(v) for k, v in sources.items()}
     kept = [e for e in a["evidence"]
             if _norm(e["quote"]) and _norm(e["quote"]) in normalized.get(e["source_id"], "")]
+    # A verbatim quote alone does not prove the number returned by the model.
+    kept = [e for e in kept if e["field"] not in ("fee_cents", "deposit_cents")
+            or _matches_price(e["quote"], a[e["field"]], normalized[e["source_id"]],
+                              length_ft if e["field"] == "fee_cents" else None)]
+    if not any(e["field"] == "conditions" for e in kept):
+        a["conditions"] = []
     seen = set()
     kept = [e for e in kept if not ((e["field"], _norm(e["quote"])) in seen or seen.add((e["field"], _norm(e["quote"]))))]
     a["evidence"] = kept
@@ -126,6 +156,9 @@ def verify(analysis, sources, addon):
         a["addon_rule"] = "none"
     elif a["addon_rule"] in ("excluded", "allowed") and "addon_rule" not in backed:
         a["addon_rule"] = "unknown"
+        if a["status"] in ("conditional", "change_menu"):
+            a["status"] = "conditional"
+            a["reason"] = "Confirm the add-on with the organizer. It is excluded from this estimate."
     elif a["addon_rule"] == "none":
         a["addon_rule"] = "unknown"
 
@@ -134,6 +167,7 @@ def verify(analysis, sources, addon):
         a["reason"] = "A possible restriction was found but could not be confirmed. Check with the organizer."
     if a["status"] == "change_menu" and a["addon_rule"] != "excluded":
         a["status"] = "conditional"
+        a["reason"] = "Confirm menu approval and availability with the organizer."
     elif a["status"] == "conditional" and a["addon_rule"] == "excluded":
         a["status"] = "change_menu"
     if a["status"] in ("change_menu", "conditional") and a["fee_cents"] is None:
