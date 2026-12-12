@@ -11,7 +11,8 @@ from flask import Flask, jsonify, request, send_from_directory
 ROOT = pathlib.Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
-import intel  # noqa: E402  (needs env loaded first)
+import discover  # noqa: E402  (needs env loaded first)
+import intel  # noqa: E402
 import retrieval  # noqa: E402
 import rules  # noqa: E402
 
@@ -44,6 +45,14 @@ def load_events():
         return data, by_id
     except (OSError, KeyError, TypeError, ValueError) as exc:
         raise EventListError from exc
+
+
+def find_event(event_id):
+    """An event from the saved list, or one Tavily found during this run."""
+    if not isinstance(event_id, str):
+        return None
+    _, by_id = load_events()
+    return by_id.get(event_id) or discover.lookup(event_id)
 
 
 def error(code, message, status):
@@ -88,11 +97,31 @@ def events():
     return jsonify({"events": data["events"], "origin": data["origin"], "compiled_at": data["compiled_at"]})
 
 
+@app.post("/api/discover")
+def discover_events():
+    """Live search for more upcoming events near a location. Returns only events not in the saved list."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return error("invalid_input", "Send a JSON object.", 400)
+    if type(body.get("refresh", False)) is not bool:
+        return error("invalid_input", "refresh must be true or false.", 400)
+    try:
+        location = _text(body, "location", required=False) or discover.DEFAULT_LOCATION
+    except ValueError as exc:
+        return error("invalid_input", str(exc), 400)
+    data, _ = load_events()
+    try:
+        found = discover.find(location, known=data["events"], refresh=bool(body.get("refresh")))
+    except Exception as exc:
+        app.logger.warning("discover failed for %s: %s", location, type(exc).__name__)
+        return error("discover_unavailable", "We couldn't search for more events. Please retry.", 503)
+    return jsonify(found)
+
+
 @app.get("/api/events/<event_id>/media")
 def media(event_id):
     """The event's cover image, read from its listing with Tavily Extract."""
-    _, by_id = load_events()
-    event = by_id.get(event_id)
+    event = find_event(event_id)
     if event is None:
         return error("unknown_event", "Pick one of the listed events.", 404)
     try:
@@ -110,8 +139,7 @@ def event_intel():
         return error("invalid_input", "Send a JSON object.", 400)
     if type(body.get("refresh", False)) is not bool:
         return error("invalid_input", "refresh must be true or false.", 400)
-    _, by_id = load_events()
-    event = by_id.get(body.get("event_id")) if isinstance(body.get("event_id"), str) else None
+    event = find_event(body.get("event_id"))
     if event is None:
         return error("unknown_event", "Pick one of the listed events.", 404)
     try:
@@ -147,8 +175,7 @@ def check():
         return error("invalid_input", "event_id must be a nonempty string.", 400)
     if type(body.get("refresh", False)) is not bool:
         return error("invalid_input", "refresh must be true or false.", 400)
-    _, by_id = load_events()
-    event = by_id.get(body.get("event_id"))
+    event = find_event(body.get("event_id"))
     if event is None:
         return error("unknown_event", "Pick one of the listed events.", 404)
     try:

@@ -24,11 +24,11 @@ API: `GET /api/events`, `POST /api/check`, `POST /api/quote`. See `FRONTEND_HAND
 
 1. **Your truck**: category, space, main item and optional add-on, with whole-event sales and dollars left per sale.
 2. **Events for your truck**: every listed event is checked in parallel and ranked (allowed, change the menu, confirm first, not allowed).
-3. **Event detail**: the verdict with the organizer's exact words, money after the space fee, break-even with *Try N plates* and *Undo*, a sales simulation, the *Before you apply* checklist, the organizer's contact email and every quoted rule.
+3. **Event detail**: tabs for the **Decision** (verdict with the organizer's exact words, money after the space fee, break-even with *Try N plates* and *Undo*, the *Before you apply* checklist and every quoted rule), **Competition** (vendors already listed, compared with your menu) and **Contacts & directions** (organizer email, venue, map).
 
-### Sales simulation
+### Sales simulation (API only)
 
-`POST /api/quote` accepts an optional `scenario: {"low", "likely", "high"}` (whole plate counts, low ≤ likely ≤ high). The server runs 1,000 seeded triangular draws (`random.Random(42)`) and adds `simulation: {covered, runs, p10_cents, p50_cents, p90_cents}` to the quote. Add-on sales stay fixed. It reflects only the owner's assumptions; it is not a demand forecast. Example from the plan: 80 / 130 / 200 plates at $5 against a $650 fee covers the fee in 616 of 1,000 runs (−$125 / +$35 / +$210).
+The page does not show a simulation. `POST /api/quote` accepts an optional `scenario: {"low", "likely", "high"}` (whole plate counts, low ≤ likely ≤ high). The server runs 1,000 seeded triangular draws (`random.Random(42)`) and adds `simulation: {covered, runs, p10_cents, p50_cents, p90_cents}` to the quote. Add-on sales stay fixed. It reflects only the owner's assumptions; it is not a demand forecast. Example from the plan: 80 / 130 / 200 plates at $5 against a $650 fee covers the fee in 616 of 1,000 runs (−$125 / +$35 / +$210).
 
 An agent-based customer simulation such as [MiroFish](https://github.com/666ghj/MiroFish) is a possible next step. It needs its own service, Zep credentials and model usage, so it is not part of this build.
 
