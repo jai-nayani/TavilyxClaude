@@ -1,5 +1,16 @@
 # TruckMath · Frontend handoff
 
+## Frozen decisions (1:25 PM)
+
+- **Layout:** Option A, one screen with two panes. Left: *Your business* (event, truck, menu, Check my menu). Right: *Your decision* (verdict, plan vs. adjusted, restriction with evidence, break-even bar, next action).
+- **Signature interaction:** “You’re 30 plates away from covering the space fee.” with **Try 130 plates** and **Adjust margins**. Built from `needed_main` and `extra_main`; it only calls `/api/quote`.
+- **Endpoints frozen:** `GET /api/events`, `POST /api/check`, `POST /api/quote`, exactly as in `docs/TruckMath-Build-Plan.md` section 06. `/api/check` returns `event_id`.
+- **Quotes:** only `change_menu` and `conditional`. `blocked` and `verify` hide every figure, deposit included. The server answers 409 if asked.
+- **Edits:** count or dollar edits reuse `check_id`, with no new Claude or Tavily call. An event, cuisine, space or item-name edit clears all figures (no greyed-out leftovers) and asks for a new check.
+- **Timing:** a live check can take about 25 s (Tavily 8 s + Claude 15 s). Keep the spinner, time out the request at 40 s, then show Retry and the application link.
+- **Out of scope until the core passes:** event comparison (Option C, first extension) and the Monte Carlo simulation.
+- **Backend for integration:** `http://<Jai's LAN IP>:5050`, CORS open in development.
+
 **Main Street · Triangle food trucks · Proposed flow for the build**
 
 An owner is deciding whether to pay for an event. The screen should answer “Can I sell this menu here, and how many plates would cover the space fee?” Give the owner a way to change the plan before applying.
