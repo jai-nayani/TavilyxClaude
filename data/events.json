@@ -9,7 +9,10 @@
       "start_date": "2027-03-12",
       "end_date": "2027-03-14",
       "event_url": "https://www.eventeny.com/events/raleigh-foodees-fest-31868/",
-      "application_url": "https://www.eventeny.com/events/vendor/?id=51551"
+      "application_url": "https://www.eventeny.com/events/vendor/?id=51551",
+      "organizer": "Foodees, LLC",
+      "contact_email": "Booking@foodeesfest.com",
+      "contact_source_url": "https://www.eventeny.com/events/vendor/?id=51551"
     },
     {
       "id": "north-hills",
@@ -18,7 +21,10 @@
       "start_date": "2026-12-20",
       "end_date": "2026-12-20",
       "event_url": "https://www.eventeny.com/events/2026-raleigh-underground-market-north-hills-25989/",
-      "application_url": "https://www.eventeny.com/events/vendor/?id=40693"
+      "application_url": "https://www.eventeny.com/events/vendor/?id=40693",
+      "organizer": "The MAKRS Society",
+      "contact_email": "info@makrs.com",
+      "contact_source_url": "https://www.makrs.com/contact"
     },
     {
       "id": "durham",
@@ -27,7 +33,10 @@
       "start_date": "2026-12-18",
       "end_date": "2026-12-18",
       "event_url": "https://www.eventeny.com/events/2026-durham-foodie-fare-25993/",
-      "application_url": "https://www.eventeny.com/events/vendor/?id=40701"
+      "application_url": "https://www.eventeny.com/events/vendor/?id=40701",
+      "organizer": "The MAKRS Society",
+      "contact_email": "info@makrs.com",
+      "contact_source_url": "https://www.makrs.com/contact"
     }
   ],
   "list_file": "lists/Triangle food truck vendor events.md"

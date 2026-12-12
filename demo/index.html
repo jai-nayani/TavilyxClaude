@@ -306,10 +306,16 @@ function renderDetail(quoteError) {
   const id = selected, e = events[id], d = $("detail"); if (!d || !id) return;
   check = checks[id] || null;
   const title = el("p", { class: "meta", text: `${e.name} · ${e.city} · ${dates(e)}` });
+  const contact = e.contact_email ? el("div", { class: "box", style: "background:#f3f8f8;border:1px solid #cfe5e3" },
+    el("b", { text: "Contact the organizer: " }), `${e.organizer} · `,
+    el("a", { href: `mailto:${e.contact_email}?subject=${encodeURIComponent("Food truck vendor question: " + e.name)}`, text: e.contact_email }),
+    el("small", { class: "meta", style: "display:block" }, "Found by Tavily on the ",
+      el("a", { href: e.contact_source_url, target: "_blank", rel: "noopener", text: "organizer's page" }),
+      ". Ask about open spots and menu approval before you pay.")) : null;
   if (failures[id]) {
     d.replaceChildren(title, el("div", { class: "box red" }, el("p", { text: failures[id].message || "Something went wrong." }),
       el("div", { class: "btns" }, el("button", { type: "button", text: "Retry", onclick: () => retry(id) }), " ",
-        el("a", { href: e.application_url, target: "_blank", rel: "noopener", text: "Open the application" }))));
+        el("a", { href: e.application_url, target: "_blank", rel: "noopener", text: "Open the application" }))), contact);
     return;
   }
   const [badge, head] = HEAD[check.status];
@@ -334,6 +340,7 @@ function renderDetail(quoteError) {
     if (check.deposit_cents != null) box.append(el("p", { class: "meta", text: `${money(check.deposit_cents)} deposit at check-in, refundable under the organizer's conditions. Not included above.` }));
     box.append(evidenceBlock(), el("p", { class: "scope", text: "Space fee only. Taxes, platform fees, labor and travel are not included. This is not a confirmed spot." }));
   }
+  if (contact) box.append(contact);
   d.replaceChildren(box);
 }
 
