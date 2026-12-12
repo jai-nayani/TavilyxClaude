@@ -4,155 +4,246 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TruckMath · Which events fit my truck?</title>
+<title>TruckMath · Will my menu cover the space fee?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,400..700,0..100&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<script type="module">import "https://esm.run/@material/web@2/all.js";</script>
 <style>
-  :root { --navy:#13233f; --muted:#5a6880; --line:#dfe4ec; --teal:#0f7c78; --teal-d:#0b5f5c;
-          --amber:#9a5b00; --amber-bg:#fff6e5; --red:#a3271b; --red-bg:#fdecea; --green:#1d6b3a; --green-bg:#e9f6ee; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--navy); background:#fff; }
-  header { padding:20px 28px 8px; }
-  header h1 { margin:0; font-size:28px; letter-spacing:-.01em; }
-  header p { margin:4px 0 0; color:var(--muted); }
-  main { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:28px; padding:16px 28px 40px; }
-  @media (max-width:760px) { main { grid-template-columns:1fr; padding:12px 16px 32px; } header { padding:16px; } }
-  section.pane { border:1px solid var(--line); border-radius:12px; padding:20px; }
-  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 14px; }
-  label { display:block; font-weight:600; font-size:14px; margin:12px 0 4px; }
-  .hint { font-weight:400; color:var(--muted); font-size:13px; }
-  input, select { width:100%; font:inherit; color:inherit; padding:9px 10px; border:1px solid #b9c2d0; border-radius:8px; background:#fff; }
-  input:focus, select:focus, button:focus-visible, summary:focus-visible { outline:3px solid #8fd3cf; outline-offset:1px; }
-  .row { display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:8px; }
-  .row label { margin-top:6px; }
-  fieldset { border:1px solid var(--line); border-radius:10px; padding:4px 12px 12px; margin:14px 0 0; }
-  legend { font-weight:700; padding:0 6px; }
-  .note { font-size:13px; color:var(--muted); margin:6px 0 0; }
-  button { font:inherit; font-weight:600; border-radius:8px; padding:10px 14px; cursor:pointer; border:1px solid var(--teal); background:#fff; color:var(--teal-d); }
-  button.primary { background:var(--teal); color:#fff; width:100%; margin-top:18px; font-size:17px; padding:12px; }
-  button.primary:hover { background:var(--teal-d); }
-  button:disabled { opacity:.6; cursor:wait; }
-  .meta { font-size:13px; color:var(--muted); margin-top:6px; }
-  .empty { color:var(--muted); padding:40px 8px; text-align:center; }
-  .badge { display:inline-block; font-size:13px; font-weight:700; padding:3px 10px; border-radius:99px; letter-spacing:.02em; }
-  .b-change_menu, .b-verify { background:var(--amber-bg); color:var(--amber); }
-  .b-blocked { background:var(--red-bg); color:var(--red); }
-  .b-conditional { background:var(--green-bg); color:var(--green); }
-  .verdict h3 { font-size:26px; margin:10px 0 6px; line-height:1.2; }
-  .reason { font-size:18px; margin:0 0 14px; }
-  table.receipt { width:100%; border-collapse:collapse; font-size:18px; margin:8px 0 4px; font-variant-numeric:tabular-nums; }
-  .receipt td { padding:9px 4px; border-bottom:1px dashed var(--line); }
-  .receipt td:last-child { text-align:right; font-weight:600; white-space:nowrap; }
-  .receipt tr.total td { border-top:2px solid var(--navy); border-bottom:none; font-size:22px; font-weight:800; }
-  .short { color:var(--red); } .ok { color:var(--green); }
-  .target { background:#f3f8f8; border:1px solid #cfe5e3; border-radius:10px; padding:14px; margin:14px 0; }
-  .target p { margin:0 0 10px; font-size:19px; font-weight:700; }
-  .target .btns { display:flex; gap:8px; flex-wrap:wrap; }
-  .box { border-radius:10px; padding:12px 14px; margin:12px 0; font-size:15px; }
-  .box.amber { background:var(--amber-bg); color:#5e3a00; }
-  .box.red { background:var(--red-bg); color:#6d1a12; }
-  ul.conds { margin:6px 0 0; padding-left:20px; }
-  details { border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-top:12px; }
-  summary { font-weight:700; cursor:pointer; }
-  blockquote { margin:10px 0; padding:8px 12px; border-left:4px solid var(--teal); background:#f6f8fa; font-size:14px; }
-  blockquote small { display:block; color:var(--muted); margin-top:4px; }
-  a { color:var(--teal-d); }
-  .saved { background:#eef1f6; color:var(--muted); font-size:12px; padding:2px 8px; border-radius:99px; margin-left:6px; }
-  .scope { font-size:13px; color:var(--muted); margin-top:14px; }
-  .spinner { display:inline-block; width:16px; height:16px; border:3px solid #cfe5e3; border-top-color:var(--teal); border-radius:50%; animation:spin 1s linear infinite; vertical-align:-3px; margin-right:8px; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  .err { color:var(--red); font-size:13px; min-height:18px; margin-top:4px; }
-  .cards { display:grid; gap:10px; margin-bottom:6px; }
-  .card { display:grid; grid-template-columns:1fr auto; gap:4px 14px; align-items:center; text-align:left; width:100%;
-          border:1px solid var(--line); border-left:6px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff; color:var(--navy); font-weight:400; }
-  .card:hover { border-color:#b9c2d0; }
-  .card.sel { box-shadow:0 0 0 3px #8fd3cf; }
-  .card.s-conditional { border-left-color:var(--green); } .card.s-change_menu, .card.s-verify { border-left-color:#e0a22b; }
-  .card.s-blocked, .card.s-error { border-left-color:var(--red); }
-  .card .name { font-weight:700; font-size:17px; } .card .when { font-size:13px; color:var(--muted); }
-  .card .num { font-size:18px; font-weight:800; text-align:right; white-space:nowrap; }
-  .card .line { grid-column:1 / -1; font-size:14px; color:var(--muted); }
-  #detail { border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
-  #detail:empty { display:none; }
+:root {
+  /* TruckMath tokens (Material 3 roles) */
+  --surface:#FFFFFF; --surface-c-low:#F3F7F6; --surface-c:#EDF2F1; --surface-c-high:#E3EAE9; --surface-c-highest:#DCE4E3;
+  --on-surface:#14213D; --on-surface-var:#45505F; --outline:#737D8C; --outline-var:#C4CCD6;
+  --primary:#006A60; --on-primary:#FFFFFF; --primary-c:#9EF2E4; --on-primary-c:#00201C;
+  --secondary-c:#CDE8E2; --on-secondary-c:#06201C;
+  --warn:#8A5100; --warn-c:#FFDDB3; --on-warn-c:#2C1600;
+  --error:#BA1A1A; --error-c:#FFDAD6; --on-error-c:#410002;
+  --info-c:#E3E8F0; --on-info-c:#1B2537;
+  --inverse:#2A3245; --on-inverse:#EEF1F6; --inverse-primary:#82D5C8;
+  --r-xs:4px; --r-s:8px; --r-m:12px; --r-l:16px; --r-xl:28px; --r-full:999px;
+  --tap:48px; --ease:cubic-bezier(.2,0,0,1); --dur:200ms;
+  --font:"Google Sans Flex","Roboto Flex",Roboto,system-ui,sans-serif;
+
+  /* Map onto Material Web system tokens */
+  --md-sys-color-primary:var(--primary); --md-sys-color-on-primary:var(--on-primary);
+  --md-sys-color-primary-container:var(--primary-c); --md-sys-color-on-primary-container:var(--on-primary-c);
+  --md-sys-color-secondary-container:var(--secondary-c); --md-sys-color-on-secondary-container:var(--on-secondary-c);
+  --md-sys-color-surface:var(--surface); --md-sys-color-on-surface:var(--on-surface);
+  --md-sys-color-on-surface-variant:var(--on-surface-var);
+  --md-sys-color-surface-container:var(--surface-c); --md-sys-color-surface-container-low:var(--surface-c-low);
+  --md-sys-color-surface-container-high:var(--surface-c-high); --md-sys-color-surface-container-highest:var(--surface-c-highest);
+  --md-sys-color-outline:var(--outline); --md-sys-color-outline-variant:var(--outline-var);
+  --md-sys-color-error:var(--error); --md-sys-color-error-container:var(--error-c);
+  --md-ref-typeface-brand:var(--font); --md-ref-typeface-plain:var(--font);
+  --md-outlined-text-field-container-shape:var(--r-xs); --md-outlined-select-text-field-container-shape:var(--r-xs);
+  --md-outlined-text-field-input-text-size:16px;
+}
+* { box-sizing:border-box; }
+html { background:var(--surface); }
+body { margin:0; font:400 16px/24px var(--font); color:var(--on-surface); font-variant-numeric:tabular-nums; }
+.d-s { font:650 36px/44px var(--font); font-variation-settings:"ROND" 100; margin:0; }
+.h-s { font:650 24px/32px var(--font); font-variation-settings:"ROND" 100; margin:0; }
+.t-l { font:600 22px/28px var(--font); margin:0; }
+.t-m { font:600 16px/24px var(--font); margin:0; }
+.b-l { font:400 16px/24px var(--font); margin:0; }
+.b-m { font:400 14px/20px var(--font); margin:0; }
+.l-l { font:600 14px/20px var(--font); }
+.l-m { font:600 12px/16px var(--font); }
+.var { color:var(--on-surface-var); }
+.neg { color:var(--error); }
+.warn { color:var(--warn); }
+a { color:var(--primary); }
+.ms { font-family:"Material Symbols Outlined"; font-weight:normal; font-style:normal; font-size:24px; line-height:1; display:inline-block; -webkit-font-feature-settings:"liga"; font-feature-settings:"liga"; }
+
+/* App bar */
+.appbar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:4px; min-height:64px; padding:8px 8px 8px 16px; background:var(--surface); border-bottom:1px solid var(--outline-var); }
+.appbar .brand { display:flex; align-items:center; gap:12px; flex:1; min-width:0; }
+.avatar { width:40px; height:40px; flex:none; border-radius:var(--r-full); background:var(--primary-c); color:var(--on-primary-c); display:grid; place-items:center; font:650 16px/1 var(--font); font-variation-settings:"ROND" 100; }
+.appbar .title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Page frame (window size classes) */
+.page { margin:0 auto; padding:16px 16px 96px; max-width:1440px; }
+@media (min-width:600px) { .page { padding:24px 24px 96px; max-width:768px; } }
+@media (min-width:840px) { .page.wide { max-width:1440px; } }
+.stack { display:grid; gap:12px; }
+@media (min-width:600px) { .stack { gap:16px; } }
+.head { margin:8px 0 20px; } .head .b-m { margin-top:4px; }
+
+/* Cards */
+.card { background:var(--surface-c-low); border-radius:var(--r-xl); padding:20px; }
+.card > * + * { margin-top:12px; }
+.card .t-m + .b-m { margin-top:4px; }
+
+/* Form */
+.form-grid { display:grid; gap:16px; }
+.item { border:1px solid var(--outline-var); border-radius:var(--r-l); padding:16px; display:grid; gap:12px; }
+.item-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+md-outlined-text-field, md-outlined-select { width:100%; }
+md-filled-button, md-filled-tonal-button, md-text-button, md-outlined-button { min-height:var(--tap); --md-filled-button-container-height:48px; --md-filled-tonal-button-container-height:48px; --md-text-button-container-height:48px; }
+.full { width:100%; }
+.err { color:var(--error); min-height:20px; }
+
+/* Event list */
+.grid { display:grid; gap:12px; grid-template-columns:1fr; }
+@media (min-width:600px) { .grid { gap:16px; } }
+@media (min-width:840px) { .grid { grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); } }
+.ev { position:relative; display:flex; flex-direction:column; text-align:left; width:100%; border:0; padding:0; overflow:hidden; cursor:pointer; color:inherit; font:inherit;
+      background:var(--surface-c-low); border-radius:var(--r-xl); transition:box-shadow var(--dur) var(--ease); }
+.ev:hover { box-shadow:0 1px 3px rgba(20,33,61,.18),0 4px 8px rgba(20,33,61,.08); }
+.ev:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+.ev[aria-disabled="true"] { cursor:progress; }
+.ev .cover { aspect-ratio:16/9; }
+.ev .body { padding:16px 20px 20px; display:grid; gap:8px; flex:1; }
+.ev .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.ev .go { color:var(--on-surface-var); }
+md-linear-progress { width:100%; --md-linear-progress-track-color:var(--primary-c); --md-linear-progress-active-indicator-color:var(--primary); }
+.cover { width:100%; display:grid; place-items:center; color:var(--on-surface-var);
+         background:linear-gradient(135deg,var(--surface-c-high),var(--surface-c-highest)); }
+.cover .ms { font-size:40px; }
+.thumb { width:56px; height:56px; aspect-ratio:1; border-radius:var(--r-m); flex:none; }
+.chip { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px 0 8px; border-radius:var(--r-s); background:var(--surface-c-high); color:var(--on-surface); }
+.chip .ms { font-size:18px; }
+.chip.bad { background:var(--error-c); color:var(--on-error-c); }
+
+/* Detail layout */
+.detail { display:grid; gap:12px; }
+.side { display:grid; gap:12px; align-content:start; }
+.decision { display:grid; gap:12px; align-content:start; }
+.evhead { display:flex; gap:16px; align-items:center; }
+.evhead .cover-wide { display:none; }
+@media (min-width:600px) { .detail, .side, .decision { gap:16px; } }
+@media (min-width:840px) {
+  .detail { grid-template-columns:320px 1fr; gap:24px; align-items:start; }
+  .side { position:sticky; top:88px; }
+  .evcard { padding:0; overflow:hidden; }
+  .evcard .inner { padding:16px 20px 20px; }
+  .evhead { display:block; } .evhead .thumb { display:none; } .evhead .cover-wide { display:grid; aspect-ratio:16/9; }
+}
+@media (min-width:1200px) {
+  .detail { grid-template-columns:340px 1fr; }
+  .decision { grid-template-columns:1.3fr 1fr; }
+  .decision > .span { grid-column:1 / -1; }
+  .checklist { columns:2; column-gap:24px; }
+}
+@media (max-width:839px) { .side .inputs { order:9; } .detail .side { display:contents; } .detail { display:flex; flex-direction:column; } .side .evcard { order:-2; } .decision { order:0; } }
+.inner > * + * { margin-top:12px; }
+.links { display:flex; flex-wrap:wrap; gap:0 4px; margin-left:-12px; }
+
+/* Verdict */
+.verdict { border-radius:var(--r-xl); padding:20px; }
+.verdict > * + * { margin-top:8px; }
+.v-warn { background:var(--warn-c); color:var(--on-warn-c); }
+.v-error { background:var(--error-c); color:var(--on-error-c); }
+.v-info { background:var(--info-c); color:var(--on-info-c); }
+.verdict .lab { display:flex; align-items:center; gap:8px; }
+.verdict .why { font:600 12px/16px var(--font); text-transform:uppercase; letter-spacing:.06em; margin-top:16px; }
+.verdict .quote { opacity:1; }
+.quote { font:400 14px/20px var(--font); color:var(--on-surface-var); border-left:3px solid var(--outline-var); padding:2px 0 2px 12px; margin:8px 0 0; }
+.verdict .quote { color:inherit; border-left-color:currentColor; }
+
+/* Receipt */
+.receipt { display:grid; }
+.rrow { display:grid; grid-template-columns:1fr auto; gap:4px 16px; padding:12px 0; border-bottom:1px solid var(--outline-var); }
+.rrow:last-child { border-bottom:0; }
+.rrow .amt { text-align:right; white-space:nowrap; font-weight:600; }
+.rrow .quote, .rrow .warn { grid-column:1 / -1; }
+.total { padding-top:16px; }
+.total .d-s { text-align:right; }
+
+/* Meter */
+.meter { position:relative; height:12px; border-radius:var(--r-full); background:var(--surface-c-high); margin:28px 0 28px; }
+.meter .fill { height:100%; border-radius:var(--r-full); background:var(--on-surface-var); transition:width var(--dur) var(--ease); }
+.meter .tick { position:absolute; top:-8px; bottom:-8px; width:3px; margin-left:-1.5px; background:var(--on-surface); border-radius:2px; }
+.meter .tl { position:absolute; top:-26px; transform:translateX(-50%); white-space:nowrap; }
+.meter .fl { position:absolute; top:18px; white-space:nowrap; }
+.btns { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+
+/* Checklist */
+.checklist { list-style:none; margin:0; padding:0; }
+.checklist li { break-inside:avoid; border-bottom:1px solid var(--outline-var); }
+.checklist li:last-child { border-bottom:0; }
+.checklist label { display:flex; align-items:center; gap:4px; min-height:var(--tap); cursor:pointer; }
+
+/* Evidence */
+.evidence { background:var(--surface); border:1px solid var(--outline-var); border-radius:var(--r-l); }
+.evidence summary { list-style:none; display:flex; align-items:center; justify-content:space-between; min-height:var(--tap); padding:0 16px; cursor:pointer; color:var(--primary); }
+.evidence summary::-webkit-details-marker { display:none; }
+.evidence summary .ms { transition:transform var(--dur) var(--ease); }
+.evidence[open] summary .ms { transform:rotate(180deg); }
+.evidence .ebody { padding:0 16px 16px; }
+.evidence .ebody > * + * { margin-top:12px; }
+
+/* Empty / error / loading */
+.state { text-align:center; padding:40px 20px; display:grid; justify-items:center; gap:12px; }
+.spot { width:72px; height:72px; border-radius:50%; display:grid; place-items:center; background:var(--surface-c-high); color:var(--on-surface-var); }
+.spot.bad { background:var(--error-c); color:var(--on-error-c); }
+.spot .ms { font-size:36px; }
+
+/* Snackbar */
+.snack { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:10; display:flex; align-items:center; gap:8px;
+         min-height:48px; padding:4px 8px 4px 16px; border-radius:var(--r-xs); background:var(--inverse); color:var(--on-inverse); max-width:calc(100% - 32px);
+         box-shadow:0 3px 6px rgba(0,0,0,.2); }
+.snack md-text-button { --md-text-button-label-text-color:var(--inverse-primary); --md-sys-color-primary:var(--inverse-primary); }
+.sample { margin-left:8px; }
+
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Which Triangle events fit my truck?</h1>
-  <p>Describe your truck and menu once. We read each organizer's vendor rules and show where your menu covers the space fee.</p>
+<header class="appbar">
+  <md-icon-button id="back" aria-label="Back" hidden><span class="ms">arrow_back</span></md-icon-button>
+  <div class="brand"><div class="avatar" aria-hidden="true">TM</div><span class="t-l title" id="barTitle">TruckMath</span></div>
+  <md-text-button id="editBtn" hidden>Edit inputs</md-text-button>
 </header>
-<main>
-  <section class="pane" aria-labelledby="biz">
-    <h2 id="biz">Your truck</h2>
-    <form id="form" novalidate>
-      <label for="cuisine">Truck category</label>
-      <input id="cuisine" class="recheck" maxlength="80" value="Mexican food truck" required>
-
-      <label for="length">Total space needed <span class="hint">(10 ft wide, including working area)</span></label>
-      <select id="length" class="recheck">
-        <option value="20" selected>10 × 20 ft</option><option value="30">10 × 30 ft</option>
-        <option value="40">10 × 40 ft</option><option value="50">10 × 50 ft</option>
-      </select>
-
-      <fieldset>
-        <legend>Main item</legend>
-        <div class="row">
-          <div><label for="main">Name</label><input id="main" class="recheck" maxlength="80" value="Taco plate" required></div>
-          <div><label for="mainCount">Sold <span class="hint">per event</span></label><input id="mainCount" class="num" inputmode="numeric" value="100"></div>
-          <div><label for="mainDollars">$ left each</label><input id="mainDollars" class="num" inputmode="decimal" value="5.00"></div>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Add-on <span class="hint">(optional)</span></legend>
-        <div class="row">
-          <div><label for="addon">Name</label><input id="addon" class="recheck" maxlength="80" value="Lemonade"></div>
-          <div><label for="addonCount">Sold <span class="hint">per event</span></label><input id="addonCount" class="num" inputmode="numeric" value="100"></div>
-          <div><label for="addonDollars">$ left each</label><input id="addonDollars" class="num" inputmode="decimal" value="2.00"></div>
-        </div>
-      </fieldset>
-      <p class="note">“$ left each” is what a sale leaves after ingredients, packaging and other per-sale costs. A $12 plate that costs $7 to make leaves $5. Counts are for the whole event, all days.</p>
-      <div class="err" id="formErr" role="alert"></div>
-      <button type="submit" class="primary" id="checkBtn">Find events for my truck</button>
-      <div class="meta" id="eventMeta"></div>
-    </form>
-  </section>
-
-  <section class="pane" aria-labelledby="dec">
-    <h2 id="dec">Events for your truck</h2>
-    <div id="result" aria-live="polite"><p class="empty">Describe your truck and click <b>Find events for my truck</b>.<br>We check it against every event's vendor application.</p></div>
-  </section>
-</main>
+<main id="view" class="page" aria-live="polite"></main>
+<div id="snack" class="snack" role="status" hidden></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const API = "";  // same origin as Flask
-let events = {}, order = [], checks = {}, quotes = {}, failures = {}, selected = null;
-let runSeq = 0, quoteSeq = 0, timer = null, undoCount = null;
-let check = null;  // the selected event's check, used by the detail view
+const S = { events:{}, order:[], meta:null, loadErr:null, plan:null, checks:{}, quotes:{}, failures:{}, runSeq:0, quoteSeq:0, undo:null };
+let timer = null, snackTimer = null;
 
+// ---------- helpers ----------
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
     if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
-    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v);
   }
-  for (const k of kids) if (k != null) n.append(k);
+  for (const k of kids) if (k != null && k !== false) n.append(k);
   return n;
 };
+const icon = name => el("span", { class: "ms", "aria-hidden": "true", text: name });
 const money = c => "$" + (Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const signed = c => (c > 0 ? "+" : c < 0 ? "−" : "") + money(c);
-const balanceText = c => c < 0 ? [money(c) + " short", "short"] : c === 0 ? ["Space fee covered exactly", "ok"] : ["Covered · " + money(c) + " to spare", "ok"];
+const balance = c => c < 0 ? money(c) + " short" : c === 0 ? "Covered exactly" : "+" + money(c);
 const ymd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 const dates = e => e.start_date === e.end_date ? ymd(e.start_date) : ymd(e.start_date) + " – " + ymd(e.end_date);
 const et = iso => new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
 const plural = (n, word) => n === 1 ? word : (/(s|sh|ch|x)$/i.test(word) ? word + "es" : word + "s");
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const QUOTABLE = s => s === "change_menu" || s === "conditional";
-
+const initials = s => s.split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("");
 function cents(str) {
-  const s = String(str).trim().replace(/^\$/, "");
+  const s = String(str ?? "").trim().replace(/^\$/, "");
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   const [w, f = ""] = s.split(".");
   return Number(w) * 100 + Number((f + "00").slice(0, 2));
 }
-const whole = s => /^\d+$/.test(String(s).trim()) ? Number(s) : null;
+const whole = s => /^\d+$/.test(String(s ?? "").trim()) ? Number(s) : null;
+const dollars = c => (c / 100).toFixed(2);
+
+const STATUS = {
+  change_menu: { tone: "v-warn",  icon: "warning", label: "Change your menu" },
+  conditional: { tone: "v-warn",  icon: "warning", label: "Allowed, with conditions" },
+  blocked:     { tone: "v-error", icon: "block",   label: "Blocked" },
+  verify:      { tone: "v-info",  icon: "help",    label: "Check with the organizer. All money figures are hidden." },
+};
+const CHIP = { change_menu: ["warning", "Change menu"], conditional: ["warning", "With conditions"], blocked: ["block", "Not allowed"], verify: ["help", "Check with organizer"] };
 
 async function api(path, body) {
   const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
@@ -161,229 +252,416 @@ async function api(path, body) {
     const r = await fetch(API + path, { ...opts, signal: ctl.signal });
     const data = await r.json().catch(() => ({ error: "bad_response", message: "The server sent an unreadable reply." }));
     return { ok: r.ok, status: r.status, data };
-  } catch (e) {
+  } catch {
     return { ok: false, status: 0, data: { error: "timeout", message: "The check took too long. Please retry." } };
   } finally { clearTimeout(t); }
 }
 
+// ---------- state ----------
+const DEFAULT = { cuisine: "Mexican food truck", length_ft: 20, main: "Taco plate", addon: "Lemonade",
+                  main_count: 100, main_cents: 500, addon_count: 100, addon_cents: 200 };
+const plan = () => S.plan || DEFAULT;
+const nums = p => ({ main_count: p.main_count, main_cents: p.main_cents,
+                     addon_count: p.addon ? p.addon_count : 0, addon_cents: p.addon ? p.addon_cents : 0 });
+function numError(p) {
+  if (p.main_count === null) return "Plates sold must be a whole number.";
+  if (p.main_cents === null || p.main_cents <= 0) return "Enter a positive amount left per main item, like 5.00.";
+  if (p.addon && p.addon_count === null) return "Add-ons sold must be a whole number.";
+  if (p.addon && (p.addon_cents === null || p.addon_cents <= 0)) return "Enter a positive amount left per add-on, or clear its name.";
+  return null;
+}
+const identity = p => JSON.stringify([p.cuisine, p.length_ft, p.main, p.addon]);
+
 async function loadEvents() {
   const r = await api("/api/events");
-  if (!r.ok) { $("eventMeta").textContent = "Couldn't load events. Reload to retry."; $("checkBtn").disabled = true; return; }
-  for (const e of r.data.events) { events[e.id] = e; order.push(e.id); }
-  const src = r.data.origin === "list" ? "found with Tavily List" : "entered manually";
-  $("eventMeta").textContent = `Checks ${order.length} upcoming Raleigh and Durham events ${src} · ${et(r.data.compiled_at)}`;
+  if (!r.ok) { S.loadErr = r.data.message || "Couldn't load events."; route(); return; }
+  S.loadErr = null; S.events = {}; S.order = [];
+  for (const e of r.data.events) { S.events[e.id] = e; S.order.push(e.id); }
+  S.meta = r.data; route();
 }
 
-function inputs() {
-  const addonName = $("addon").value.trim();
-  const n = whole($("mainCount").value), m = cents($("mainDollars").value);
-  let ac = 0, acents = 0;
-  if (addonName) { ac = whole($("addonCount").value); acents = cents($("addonDollars").value); }
-  if (n === null) return { error: "Plates sold must be a whole number." };
-  if (m === null || m <= 0) return { error: "Enter a positive amount left per main item, like 5.00." };
-  if (addonName && ac === null) return { error: "Add-ons sold must be a whole number." };
-  if (addonName && (acents === null || acents <= 0)) return { error: "Enter a positive amount left per add-on, or clear its name." };
-  return { main_count: n, main_cents: m, addon_count: ac, addon_cents: acents };
+function runAll() {
+  S.runSeq++; S.quoteSeq++; S.checks = {}; S.quotes = {}; S.failures = {}; S.undo = null;
+  const seq = S.runSeq;
+  S.order.forEach(id => checkOne(id, seq));
 }
 
-function syncAddonFields() {
-  const off = !$("addon").value.trim();
-  for (const id of ["addonCount", "addonDollars"]) $(id).disabled = off;
-}
-
-function clearResult(msg) {
-  runSeq++; quoteSeq++; checks = {}; quotes = {}; failures = {}; selected = null; check = null; undoCount = null;
-  $("result").replaceChildren(el("p", { class: "empty", text: msg }));
-}
-
-// ---------- find events: one live check per event, in parallel ----------
-async function findEvents() {
-  $("formErr").textContent = "";
-  const cuisine = $("cuisine").value.trim(), main = $("main").value.trim();
-  if (!cuisine || !main) { $("formErr").textContent = "Enter a truck category and a main item."; return; }
-  const v = inputs(); if (v.error) { $("formErr").textContent = v.error; return; }
-  clearResult("");
-  const seq = runSeq, btn = $("checkBtn"); btn.disabled = true;
-  $("result").replaceChildren(el("div", { class: "cards", id: "cards" }), el("div", { id: "detail" }));
-  renderCards();
-  if (window.innerWidth < 760) $("result").scrollIntoView({ behavior: "smooth" });
-  const base = { cuisine, width_ft: 10, length_ft: Number($("length").value), main, addon: $("addon").value.trim() || null };
-  await Promise.all(order.map(id => checkOne(id, base, seq)));
-  if (seq === runSeq) btn.disabled = false;
-}
-
-async function checkOne(id, base, seq, refresh = false) {
-  delete checks[id]; delete quotes[id]; delete failures[id];
-  if (seq === runSeq) renderCards();
-  const r = await api("/api/check", { ...base, event_id: id, refresh });
-  if (seq !== runSeq) return;  // inputs changed while we waited
-  if (!r.ok) failures[id] = r.data; else checks[id] = r.data;
-  if (r.ok && QUOTABLE(r.data.status)) await quoteOne(id, quoteSeq);
-  if (seq !== runSeq) return;
-  renderCards();
-  if (selected === id) renderDetail();
+async function checkOne(id, seq, refresh = false) {
+  delete S.checks[id]; delete S.quotes[id]; delete S.failures[id];
+  refreshView(id);
+  const p = plan();
+  const r = await api("/api/check", { event_id: id, cuisine: p.cuisine, width_ft: 10, length_ft: p.length_ft, main: p.main, addon: p.addon || null, refresh });
+  if (seq !== S.runSeq) return;  // plan changed while we waited
+  if (!r.ok) S.failures[id] = r.data; else S.checks[id] = r.data;
+  if (r.ok && QUOTABLE(r.data.status)) await quoteOne(id, S.quoteSeq);
+  if (seq !== S.runSeq) return;
+  refreshView(id);
 }
 
 async function quoteOne(id, qseq) {
-  const v = inputs(), c = checks[id];
-  if (v.error || !c) { delete quotes[id]; return v.error; }
+  const p = plan(), c = S.checks[id];
+  if (numError(p) || !c) { delete S.quotes[id]; return numError(p); }
+  const v = nums(p);
   const r = await api("/api/quote", { check_id: c.check_id, ...v });
-  if (qseq !== quoteSeq || checks[id] !== c) return;
-  if (r.ok) quotes[id] = { q: r.data, v };
-  else if (r.status === 404) { delete checks[id]; failures[id] = { message: "This check expired. Run it again." }; }
-  else { delete quotes[id]; return r.data.message; }
+  if (qseq !== S.quoteSeq || S.checks[id] !== c) return;
+  if (r.ok) { S.quotes[id] = { q: r.data, v }; delete S.quotes[id].err; }
+  else if (r.status === 404) { delete S.checks[id]; S.failures[id] = { message: "This check expired. Run it again." }; }
+  else { S.quotes[id] = { err: r.data.message || "Couldn't work out the figures." }; }
 }
 
 async function requoteAll() {
-  const qseq = ++quoteSeq;
-  const errs = await Promise.all(Object.keys(checks).filter(id => QUOTABLE(checks[id].status)).map(id => quoteOne(id, qseq)));
-  if (qseq !== quoteSeq) return;
-  renderCards();
-  if (selected) renderDetail(errs.find(Boolean));
+  const qseq = ++S.quoteSeq;
+  const err = numError(plan());
+  if (err) { S.quotes = {}; refreshView(null, err); return; }
+  await Promise.all(Object.keys(S.checks).filter(id => QUOTABLE(S.checks[id].status)).map(id => quoteOne(id, qseq)));
+  if (qseq === S.quoteSeq) refreshView();
 }
 
-// ---------- ranked cards ----------
+// ---------- router ----------
+function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
+window.addEventListener("hashchange", route);
+
+function route() {
+  const h = location.hash || "#/";
+  const m = h.match(/^#\/event\/(.+)$/);
+  $("back").hidden = h === "#/" || h === "";
+  $("editBtn").hidden = h === "#/" || h === "";
+  window.scrollTo(0, 0);
+  if ((h === "#/events" || m) && !S.plan) return go("#/");
+  if (h === "#/events") return viewEvents();
+  if (m && S.events[decodeURIComponent(m[1])]) return viewDetail(decodeURIComponent(m[1]));
+  viewForm();
+}
+$("back").addEventListener("click", () => go(location.hash.startsWith("#/event/") ? "#/events" : "#/"));
+$("editBtn").addEventListener("click", () => go("#/"));
+
+function current() {
+  const m = (location.hash || "").match(/^#\/event\/(.+)$/);
+  return m ? { page: "detail", id: decodeURIComponent(m[1]) } : { page: location.hash === "#/events" ? "events" : "form" };
+}
+function refreshView(id, err) {
+  const c = current();
+  if (c.page === "events") renderList();
+  else if (c.page === "detail" && (id == null || id === c.id)) renderDecision(c.id, err);
+}
+
+// ---------- page 1: form ----------
+function field(id, label, value, extra = {}) {
+  return el("md-outlined-text-field", { id, label, value: value ?? "", ...extra });
+}
+function viewForm() {
+  $("barTitle").textContent = "TruckMath";
+  const p = plan(), v = $("view"); v.className = "page";
+  const status = S.loadErr ? el("p", { class: "b-m neg" }, S.loadErr + " ", el("a", { href: "#/", onclick: e => { e.preventDefault(); loadEvents(); }, text: "Retry" }))
+    : S.meta ? el("p", { class: "b-m var", text: `Checks ${S.order.length} upcoming Triangle events · list updated ${et(S.meta.compiled_at)}` })
+    : el("p", { class: "b-m var", text: "Loading events…" });
+
+  const length = el("md-outlined-select", { id: "f-length", label: "Space needed (10 ft wide)" },
+    ...[20, 30, 40, 50].map(n => el("md-select-option", { value: String(n), selected: n === p.length_ft }, el("div", { slot: "headline", text: `10 × ${n} ft` }))));
+
+  const form = el("form", { class: "card form-grid", novalidate: true },
+    el("div", {}, el("h2", { class: "t-m", text: "Your truck" }), el("p", { class: "b-m var", text: "Space includes your working area." })),
+    field("f-cuisine", "Truck category", p.cuisine, { maxlength: "80", required: true }),
+    length,
+    el("div", { class: "item" },
+      el("h3", { class: "l-l", text: "Main item", style: "margin:0" }),
+      field("f-main", "Name", p.main, { maxlength: "80", required: true }),
+      el("div", { class: "item-row" },
+        field("f-mainCount", "Sold, whole event", p.main_count, { inputmode: "numeric" }),
+        field("f-mainDollars", "Left per sale", dollars(p.main_cents), { inputmode: "decimal", "prefix-text": "$" }))),
+    el("div", { class: "item" },
+      el("h3", { class: "l-l", text: "Add-on (optional)", style: "margin:0" }),
+      field("f-addon", "Name", p.addon, { maxlength: "80" }),
+      el("div", { class: "item-row" },
+        field("f-addonCount", "Sold, whole event", p.addon ? p.addon_count : 100, { inputmode: "numeric" }),
+        field("f-addonDollars", "Left per sale", dollars(p.addon ? p.addon_cents : 200), { inputmode: "decimal", "prefix-text": "$" }))),
+    el("p", { class: "b-m var", text: "“Left per sale” is what a sale leaves after ingredients and packaging. A $12 plate costing $7 to make leaves $5." }),
+    el("p", { class: "b-m err", id: "f-err", role: "alert" }),
+    el("md-filled-button", { type: "submit", class: "full", id: "f-submit", disabled: !S.meta }, "Check my menu"));
+
+  form.addEventListener("submit", e => { e.preventDefault(); submitForm(); });
+  form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName !== "MD-OUTLINED-SELECT") { e.preventDefault(); submitForm(); } });
+  form.querySelector("#f-submit").addEventListener("click", submitForm);
+  const syncAddon = () => { const off = !$("f-addon").value.trim(); $("f-addonCount").disabled = off; $("f-addonDollars").disabled = off; };
+  form.querySelector("#f-addon").addEventListener("input", syncAddon);
+
+  v.replaceChildren(
+    el("div", { class: "head" }, el("h1", { class: "h-s", text: "Will my menu cover the space fee?" }), status),
+    form);
+  customElements.whenDefined("md-outlined-text-field").then(syncAddon);
+}
+
+function submitForm() {
+  if (!S.meta) return;
+  const g = id => $(id).value;
+  const addon = g("f-addon").trim();
+  const p = { cuisine: g("f-cuisine").trim(), length_ft: Number(g("f-length") || 20), main: g("f-main").trim(), addon,
+              main_count: whole(g("f-mainCount")), main_cents: cents(g("f-mainDollars")),
+              addon_count: addon ? whole(g("f-addonCount")) : 0, addon_cents: addon ? cents(g("f-addonDollars")) : 0 };
+  const err = !p.cuisine || !p.main ? "Enter a truck category and a main item." : numError(p);
+  if (err) { $("f-err").textContent = err; return; }
+  const same = S.plan && identity(S.plan) === identity(p);
+  S.plan = p;
+  if (same && (Object.keys(S.checks).length || Object.keys(S.failures).length)) requoteAll(); else runAll();
+  go("#/events");
+}
+
+// ---------- page 2: event cards ----------
 const RANK = { conditional: 0, change_menu: 1, verify: 2, blocked: 3 };
 function rankKey(id) {
-  if (failures[id]) return [5, 0];
-  const c = checks[id]; if (!c) return [4, 0];
-  return [RANK[c.status], quotes[id] ? -quotes[id].q.adjusted_cents : 0];
+  if (S.failures[id]) return [5, 0];
+  const c = S.checks[id]; if (!c) return [4, 0];
+  return [RANK[c.status], S.quotes[id]?.q ? -S.quotes[id].q.adjusted_cents : 0];
 }
 
-function cardSummary(id) {
-  const c = checks[id], f = failures[id], addonName = $("addon").value.trim().toLowerCase();
-  if (f) return ["error", "Couldn't check", f.message || "Retry or open the application."];
-  if (!c) return ["pending", el("span", {}, el("span", { class: "spinner" })), "Reading the vendor application…"];
-  const q = quotes[id]?.q;
-  if (c.status === "blocked") return ["blocked", "Not allowed", c.reason];
-  if (c.status === "verify") return ["verify", "Confirm first", "Fee or rules need the organizer's confirmation."];
-  const num = q ? balanceText(q.adjusted_cents)[0] : "…";
-  const line = c.status === "change_menu"
-    ? `Change the menu: drop ${addonName}.` + (q && q.extra_main ? ` Needs ${q.extra_main} more ${plural(q.extra_main, $("main").value.trim().toLowerCase())}.` : "")
-    : "Looks possible, pending approval." + (q && q.removed_cents ? ` ${addonName[0]?.toUpperCase() + addonName.slice(1)} left out until confirmed.` : "");
-  return [c.status, num, line];
+function viewEvents() {
+  $("barTitle").textContent = "Events";
+  const v = $("view"); v.className = "page wide";
+  v.replaceChildren(el("div", { class: "head" }, el("h1", { class: "h-s", text: "Events for your truck" }), el("p", { class: "b-m var", id: "listStatus" })),
+                    el("div", { class: "grid", id: "list" }));
+  renderList();
 }
 
-function renderCards() {
-  const box = $("cards"); if (!box) return;
-  const ids = [...order].sort((a, b) => { const x = rankKey(a), y = rankKey(b); return x[0] - y[0] || x[1] - y[1]; });
-  box.replaceChildren(...ids.map(id => {
-    const e = events[id], [s, num, line] = cardSummary(id);
-    const numEl = typeof num === "string" ? el("span", { class: "num " + (s === "blocked" || s === "error" ? "short" : /short/.test(num) ? "short" : /Covered|covered/.test(num) ? "ok" : ""), text: num }) : el("span", { class: "num" }, num);
-    return el("button", { type: "button", class: `card s-${s}${selected === id ? " sel" : ""}`, "aria-pressed": String(selected === id),
-                          onclick: () => { if (checks[id] || failures[id]) { selected = id; undoCount = null; renderCards(); renderDetail(); } } },
-      el("span", {}, el("span", { class: "name", text: e.name }), el("br"), el("span", { class: "when", text: `${e.city} · ${dates(e)}` })),
-      numEl, el("span", { class: "line", text: line }));
-  }));
-  const done = order.filter(id => checks[id] || failures[id]).length;
-  if (done === order.length && !selected && !$("pickHint")) $("detail").replaceChildren(el("p", { class: "meta", id: "pickHint", text: "Pick an event to see why, the organizer's rule, and how many plates you need." }));
+function renderList() {
+  const box = $("list"); if (!box) return;
+  const p = plan();
+  const done = S.order.filter(id => S.checks[id] || S.failures[id]).length;
+  $("listStatus").textContent = done < S.order.length
+    ? `Reading ${S.order.length} vendor applications · ${done} of ${S.order.length} done`
+    : `${cap(p.cuisine)} · 10 × ${p.length_ft} ft · ${p.main_count} ${plural(p.main_count, p.main.toLowerCase())} at ${money(p.main_cents)}`;
+  const ids = [...S.order].sort((a, b) => { const x = rankKey(a), y = rankKey(b); return x[0] - y[0] || x[1] - y[1]; });
+  box.replaceChildren(...ids.map(eventCard));
 }
 
-// ---------- detail for the selected event ----------
-function evidenceBlock(open = false) {
-  const ev = events[check.event_id];
-  const det = el("details", open ? { open: "" } : {}, el("summary", { text: "See organizer rule" }));
-  for (const e of check.evidence) {
-    const href = e.source_id === "B" ? ev.event_url : check.source_url;
-    det.append(el("blockquote", {}, "“" + e.quote + "”",
-      el("small", {}, el("a", { href, target: "_blank", rel: "noopener", text: e.source_id === "B" ? "Event listing" : "Vendor application" }))));
+function eventCard(id) {
+  const e = S.events[id], c = S.checks[id], f = S.failures[id], q = S.quotes[id]?.q, p = plan();
+  const ready = !!(c || f);
+  let chip, big = null, line;
+  if (f) { chip = el("span", { class: "chip bad l-m" }, icon("error"), "Couldn't check"); line = f.message || "Open it to retry."; }
+  else if (!c) { chip = null; line = "Reading the vendor application…"; }
+  else {
+    const [ic, word] = CHIP[c.status];
+    chip = el("span", { class: "chip l-m" + (c.status === "blocked" ? " bad" : "") }, icon(ic), word);
+    if (c.status === "blocked") line = "This event doesn't accept your truck.";
+    else if (c.status === "verify") line = "Fee or rules need the organizer's confirmation.";
+    else if (q) {
+      big = el("p", { class: "d-s" + (q.adjusted_cents < 0 ? " neg" : ""), text: balance(q.adjusted_cents) });
+      line = q.extra_main > 0 ? `${q.extra_main} more ${plural(q.extra_main, p.main.toLowerCase())} to cover the ${money(c.fee_cents)} fee.`
+                              : `Your plan covers the ${money(c.fee_cents)} space fee.`;
+    } else line = S.quotes[id]?.err || "Working out the figures…";
   }
-  det.append(el("p", { class: "meta" }, "Checked " + et(check.checked_at),
-    check.mode === "saved" ? el("span", { class: "saved", text: "Saved" }) : null,
-    " · ", el("a", { href: check.source_url, target: "_blank", rel: "noopener", text: "Open the application" }),
-    ". Menu items still need the organizer's approval."));
-  return det;
+  return el("button", { type: "button", class: "ev", "aria-disabled": String(!ready),
+                        onclick: () => ready && go("#/event/" + encodeURIComponent(id)) },
+    el("div", { class: "cover" }, icon("festival")),
+    !ready ? el("md-linear-progress", { indeterminate: true, "aria-label": "Checking " + e.name }) : null,
+    el("div", { class: "body" },
+      el("div", { class: "row" }, el("span", { class: "b-m var", text: `${e.city} · ${dates(e)}` }), chip),
+      el("h2", { class: "t-m", text: e.name }),
+      big,
+      el("div", { class: "row" }, el("p", { class: "b-m var", text: line }), ready ? el("span", { class: "go" }, icon("chevron_right")) : null)));
 }
 
-const HEAD = {
-  blocked: ["Not eligible", "This event doesn't accept your truck"],
-  verify: ["Confirm first", "Confirm with the organizer"],
-  change_menu: ["Menu conflict", "Change the menu"],
-  conditional: ["Looks possible", "Looks possible, pending approval"],
-};
+// ---------- page 3: event detail ----------
+function viewDetail(id) {
+  const e = S.events[id], p = plan();
+  $("barTitle").textContent = e.name;
+  const v = $("view"); v.className = "page wide";
+  const numField = (fid, label, value, extra) => {
+    const n = field(fid, label, value, extra);
+    n.addEventListener("input", onNumInput);
+    return n;
+  };
+  const side = el("aside", { class: "side" },
+    el("section", { class: "card evcard" },
+      el("div", { class: "evhead" },
+        el("div", { class: "cover thumb", "aria-hidden": "true" }, icon("festival")),
+        el("div", { class: "cover cover-wide", "aria-hidden": "true" }, icon("festival")),
+        el("div", { class: "inner" },
+          el("h1", { class: "t-m", text: e.name }),
+          el("p", { class: "b-m var", text: `${e.city} · ${dates(e)}` }),
+          el("p", { class: "b-m var", id: "d-status" }),
+          el("div", { class: "links" },
+            el("md-text-button", { href: e.event_url, target: "_blank" }, "Event listing"),
+            el("md-text-button", { href: e.application_url, target: "_blank" }, "Vendor application"))))),
+    el("section", { class: "card inputs" },
+      el("div", {}, el("h2", { class: "t-m", text: "Your inputs" }),
+        el("p", { class: "b-m var", text: `${cap(p.cuisine)} · 10 × ${p.length_ft} ft. Numbers update the estimate right away.` })),
+      el("div", { class: "item" },
+        el("h3", { class: "l-l", text: p.main, style: "margin:0" }),
+        el("div", { class: "item-row" },
+          numField("d-mainCount", "Sold", p.main_count, { inputmode: "numeric" }),
+          numField("d-mainDollars", "Left per sale", dollars(p.main_cents), { inputmode: "decimal", "prefix-text": "$" }))),
+      p.addon ? el("div", { class: "item" },
+        el("h3", { class: "l-l", text: p.addon, style: "margin:0" }),
+        el("div", { class: "item-row" },
+          numField("d-addonCount", "Sold", p.addon_count, { inputmode: "numeric" }),
+          numField("d-addonDollars", "Left per sale", dollars(p.addon_cents), { inputmode: "decimal", "prefix-text": "$" }))) : null,
+      el("md-text-button", { onclick: () => go("#/") }, "Change truck or menu")));
+  v.replaceChildren(el("div", { class: "detail" }, side, el("div", { class: "decision", id: "decision" })));
+  renderDecision(id);
+}
 
-function renderDetail(quoteError) {
-  const id = selected, e = events[id], d = $("detail"); if (!d || !id) return;
-  check = checks[id] || null;
-  const title = el("p", { class: "meta", text: `${e.name} · ${e.city} · ${dates(e)}` });
-  if (failures[id]) {
-    d.replaceChildren(title, el("div", { class: "box red" }, el("p", { text: failures[id].message || "Something went wrong." }),
-      el("div", { class: "btns" }, el("button", { type: "button", text: "Retry", onclick: () => retry(id) }), " ",
-        el("a", { href: e.application_url, target: "_blank", rel: "noopener", text: "Open the application" }))));
+function onNumInput() {
+  const p = S.plan, g = id => $(id)?.value;
+  p.main_count = whole(g("d-mainCount")); p.main_cents = cents(g("d-mainDollars"));
+  if (p.addon) { p.addon_count = whole(g("d-addonCount")); p.addon_cents = cents(g("d-addonDollars")); }
+  S.undo = null; hideSnack();
+  clearTimeout(timer); timer = setTimeout(requoteAll, 200);
+}
+
+function setNum(fid, val) { const n = $(fid); if (n) n.value = String(val); }
+
+const quotesFor = (c, field) => c.evidence.filter(x => x.field === field);
+function quoteEls(c, field, missing) {
+  const qs = quotesFor(c, field);
+  if (!qs.length) return missing ? [el("p", { class: "b-m warn", text: missing })] : [];
+  return qs.map(x => el("p", { class: "quote", text: "“" + x.quote + "”" }));
+}
+
+function renderDecision(id, numErr) {
+  const box = $("decision"); if (!box) return;
+  const e = S.events[id], c = S.checks[id], f = S.failures[id], p = plan();
+  const st = $("d-status");
+  if (st) st.textContent = c ? `Checked ${et(c.checked_at)}${c.mode === "saved" ? " · Saved check" : ""}` : "";
+
+  if (f) {
+    box.replaceChildren(el("section", { class: "card state span" },
+      el("div", { class: "spot bad" }, icon("error")),
+      el("h2", { class: "t-l", text: "We couldn't check this event" }),
+      el("p", { class: "b-m var", text: f.message || "Something went wrong." }),
+      el("div", { class: "btns" },
+        el("md-filled-button", { onclick: () => retry(id) }, "Retry"),
+        el("md-text-button", { href: e.application_url, target: "_blank" }, "Open application"))));
     return;
   }
-  const [badge, head] = HEAD[check.status];
-  const box = el("div", { class: "verdict" }, title,
-    el("span", { class: "badge b-" + check.status, text: badge }),
-    el("h3", { text: head }), el("p", { class: "reason", text: check.reason }));
-  if (check.status === "blocked") {
-    box.append(evidenceBlock(true));
-  } else if (check.status === "verify") {
-    box.append(el("div", { class: "box amber", text: "We won't estimate until the fee and rules are confirmed." }),
-      el("div", { class: "btns" }, el("a", { href: check.source_url, target: "_blank", rel: "noopener", text: "Open application" }), " ",
-        el("button", { type: "button", text: "Retry", onclick: () => retry(id, true) })));
-    if (check.evidence.length) box.append(evidenceBlock());
-  } else {
-    const qbox = el("div", { id: "quote" });
-    if (quoteError) qbox.append(el("p", { class: "err", text: quoteError }));
-    else if (quotes[id]) qbox.append(receipt(quotes[id].q, quotes[id].v));
-    else qbox.append(el("p", { class: "meta", text: "Calculating…" }));
-    box.append(qbox);
-    if (check.conditions.length) box.append(el("div", { class: "box amber" }, el("b", { text: "Before you apply" }),
-      el("ul", { class: "conds" }, ...check.conditions.map(c => el("li", { text: c })))));
-    if (check.deposit_cents != null) box.append(el("p", { class: "meta", text: `${money(check.deposit_cents)} deposit at check-in, refundable under the organizer's conditions. Not included above.` }));
-    box.append(evidenceBlock(), el("p", { class: "scope", text: "Space fee only. Taxes, platform fees, labor and travel are not included. This is not a confirmed spot." }));
+  if (!c) {
+    box.replaceChildren(el("section", { class: "card state span" },
+      el("md-linear-progress", { indeterminate: true, "aria-label": "Checking" }),
+      el("h2", { class: "t-l", text: "Checking the organizer's application…" }),
+      el("p", { class: "b-m var", text: "This takes about 25 seconds." })));
+    return;
   }
-  d.replaceChildren(box);
-}
 
-function retry(id, refresh = true) {
-  const base = { cuisine: $("cuisine").value.trim(), width_ft: 10, length_ft: Number($("length").value),
-                 main: $("main").value.trim(), addon: $("addon").value.trim() || null };
-  $("detail").replaceChildren(el("p", { class: "meta" }, el("span", { class: "spinner" }), "Checking again…"));
-  checkOne(id, base, runSeq, refresh);
-}
+  const s = STATUS[c.status];
+  const addonName = p.addon || "the add-on";
+  const head = {
+    change_menu: `Drop ${addonName.toLowerCase()} to sell here`,
+    conditional: `You can sell here once approved`,
+    blocked: `This event doesn't take your truck`,
+    verify: `We couldn't confirm the fee or rules`,
+  }[c.status];
+  const verdict = el("section", { class: `verdict span ${s.tone}` },
+    el("div", { class: "lab l-l" }, icon(s.icon), s.label),
+    el("h2", { class: "h-s", text: head }),
+    ...(c.addon_rule === "excluded" || c.addon_rule === "unknown" ? quoteEls(c, "addon_rule") : []),
+    el("p", { class: "why", text: "Why" }),
+    el("p", { class: "b-l", text: c.reason }));
 
-function receipt(q, v) {
-  const mainName = $("main").value.trim(), addonName = $("addon").value.trim();
-  const [adjTxt, adjCls] = balanceText(q.adjusted_cents);
-  const rows = [];
-  if (q.removed_cents > 0) {
-    rows.push(el("tr", {}, el("td", { text: "Your plan, after the " + money(check.fee_cents) + " space fee" }), el("td", { text: signed(q.planned_cents) })));
-    const why = check.addon_rule === "excluded" ? `${addonName} removed: not allowed here` : `${addonName} left out pending confirmation`;
-    rows.push(el("tr", {}, el("td", { text: why }), el("td", { class: "short", text: "−" + money(q.removed_cents) })));
-  } else {
-    rows.push(el("tr", {}, el("td", { text: "Space fee" }), el("td", { text: "−" + money(check.fee_cents) })));
-  }
-  rows.push(el("tr", { class: "total" }, el("td", { text: "After the space fee" }), el("td", { class: adjCls, text: adjTxt })));
-  const wrap = el("div", {}, el("table", { class: "receipt" }, el("tbody", {}, ...rows)));
-  const target = el("div", { class: "target" });
-  const item = n => plural(n, mainName.toLowerCase());
-  if (q.extra_main > 0) {
-    target.append(el("p", { text: `You're ${q.extra_main} ${item(q.extra_main)} away from covering the space fee.` }),
-      el("p", { class: "meta", text: `${v.main_count} of ${q.needed_main} planned at ${money(v.main_cents)} each${q.removed_cents && check.addon_rule === "excluded" ? ", without " + addonName.toLowerCase() : ""}.` }),
+  const parts = [verdict];
+  if (QUOTABLE(c.status)) {
+    const qq = S.quotes[id];
+    if (numErr || qq?.err) parts.push(el("section", { class: "card" }, el("p", { class: "b-m neg", text: numErr || qq.err })));
+    else if (!qq) parts.push(el("section", { class: "card" }, el("md-linear-progress", { indeterminate: true, "aria-label": "Calculating" }), el("p", { class: "b-m var", text: "Working out the figures…" })));
+    else parts.push(moneyCard(c, qq.q, qq.v), breakEvenCard(c, qq.q, qq.v));
+  } else if (c.status === "verify") {
+    parts.push(el("section", { class: "card span" },
+      el("h2", { class: "t-m", text: "What to do next" }),
+      el("p", { class: "b-m var", text: "Ask the organizer for the space fee and menu rules, then check again." }),
       el("div", { class: "btns" },
-        el("button", { type: "button", text: `Try ${q.needed_main} ${item(q.needed_main)}`, onclick: () => { undoCount = v.main_count; $("mainCount").value = q.needed_main; requoteAll(); } }),
-        el("button", { type: "button", text: "Adjust margins", onclick: () => $("mainDollars").focus() })));
+        el("md-text-button", { href: c.source_url, target: "_blank" }, "Open application"),
+        el("md-text-button", { onclick: () => retry(id) }, "Check again"))));
   } else {
-    target.append(el("p", { text: `${v.main_count} ${item(v.main_count)} cover the space fee.` }),
-      el("p", { class: "meta", text: `You need at least ${q.needed_main} at ${money(v.main_cents)} each.` }));
-    if (undoCount !== null) target.append(el("div", { class: "btns" },
-      el("button", { type: "button", text: `Undo (back to ${undoCount})`, onclick: () => { $("mainCount").value = undoCount; undoCount = null; requoteAll(); } })));
+    parts.push(el("section", { class: "card span" },
+      el("h2", { class: "t-m", text: "Try a different event" }),
+      el("p", { class: "b-m var", text: "Other events may accept your truck." }),
+      el("md-text-button", { onclick: () => go("#/events") }, "Check another event")));
   }
-  wrap.append(target);
-  return wrap;
+  if (c.conditions.length && c.status !== "blocked") parts.push(checklistCard(c));
+  parts.push(evidenceCard(c, e));
+  box.replaceChildren(...parts);
 }
 
-$("form").addEventListener("submit", e => { e.preventDefault(); findEvents(); });
-for (const n of document.querySelectorAll(".recheck")) n.addEventListener("input", () => {
-  syncAddonFields(); $("checkBtn").disabled = false;
-  if (Object.keys(checks).length || Object.keys(failures).length || $("cards")) clearResult("Your truck or menu changed. Click Find events for my truck again.");
-});
-for (const n of document.querySelectorAll(".num")) n.addEventListener("input", () => {
-  clearTimeout(timer); undoCount = null; timer = setTimeout(requoteAll, 200);
-});
-syncAddonFields();
+function moneyCard(c, q, v) {
+  const p = plan(), rows = [];
+  if (q.removed_cents > 0) {
+    rows.push(el("div", { class: "rrow b-l" }, el("span", { text: "Your plan, after the space fee" }), el("span", { class: "amt", text: signed(q.planned_cents) })));
+    const why = c.addon_rule === "excluded" ? `${p.addon} removed: not allowed here` : `${p.addon} left out pending confirmation`;
+    rows.push(el("div", { class: "rrow b-l" }, el("span", { text: why }), el("span", { class: "amt neg", text: "−" + money(q.removed_cents) })));
+  }
+  rows.push(el("div", { class: "rrow b-l" }, el("span", { text: `Space fee, 10 × ${p.length_ft} ft` }), el("span", { class: "amt", text: money(c.fee_cents) }),
+    ...quoteEls(c, "fee_cents", "No organizer quote for this fee. Confirm it before you pay.")));
+  if (c.deposit_cents != null) rows.push(el("div", { class: "rrow b-l" },
+    el("span", { text: "Deposit at check-in (not counted)" }), el("span", { class: "amt", text: money(c.deposit_cents) }),
+    ...quoteEls(c, "deposit_cents")));
+  return el("section", { class: "card" },
+    el("h2", { class: "t-m", text: "Money after the space fee" }),
+    el("div", { class: "total" }, el("p", { class: "d-s" + (q.adjusted_cents < 0 ? " neg" : ""), text: balance(q.adjusted_cents) }),
+      el("p", { class: "b-m var", style: "text-align:right", text: c.status === "conditional" ? "Estimate, pending the organizer's approval" : "Estimate with your menu change" })),
+    el("div", { class: "receipt" }, ...rows),
+    el("p", { class: "b-m var", text: "Space fee only. Taxes, platform fees, labor and travel are not included." }));
+}
+
+function breakEvenCard(c, q, v) {
+  const item = n => plural(n, plan().main.toLowerCase());
+  const max = Math.max(q.needed_main, v.main_count) * 1.15 || 1;
+  const pct = n => Math.min(100, (n / max) * 100);
+  const meter = el("div", { class: "meter", role: "img", "aria-label": `${v.main_count} planned, ${q.needed_main} needed to break even` },
+    el("div", { class: "fill", style: `width:${pct(v.main_count)}%` }),
+    el("div", { class: "tick", style: `left:${pct(q.needed_main)}%` }),
+    el("span", { class: "tl l-m", style: `left:${pct(q.needed_main)}%`, text: `${q.needed_main} to break even` }),
+    el("span", { class: "fl l-m var", text: `${v.main_count} planned` }));
+  const card = el("section", { class: "card" }, el("h2", { class: "t-m", text: "Break-even" }));
+  if (q.extra_main > 0) {
+    card.append(el("p", { class: "d-s", text: `You're ${q.extra_main} ${item(q.extra_main)} away` }), meter,
+      el("p", { class: "b-m var", text: `At ${money(v.main_cents)} each${q.removed_cents && c.addon_rule === "excluded" ? ", without " + plan().addon.toLowerCase() : ""}.` }),
+      el("div", { class: "btns" },
+        el("md-filled-tonal-button", { onclick: () => tryTarget(q.needed_main, v.main_count) }, `Try ${q.needed_main} ${item(q.needed_main)}`),
+        el("md-text-button", { onclick: () => $("d-mainDollars")?.focus() }, "Adjust margins")));
+  } else {
+    card.append(el("p", { class: "d-s", text: `${v.main_count} ${item(v.main_count)} cover it` }), meter,
+      el("p", { class: "b-m var", text: `You need at least ${q.needed_main} at ${money(v.main_cents)} each.` }));
+  }
+  return card;
+}
+
+function tryTarget(n, prev) {
+  S.undo = prev; S.plan.main_count = n; setNum("d-mainCount", n); requoteAll();
+  showSnack(`Trying ${n} ${plural(n, plan().main.toLowerCase())}`, "Undo", () => {
+    S.plan.main_count = S.undo; setNum("d-mainCount", S.undo); S.undo = null; requoteAll();
+  });
+}
+
+function checklistCard(c) {
+  return el("section", { class: "card span" },
+    el("h2", { class: "t-m", text: "Before you apply" }),
+    el("ul", { class: "checklist" }, ...c.conditions.map((t, i) =>
+      el("li", {}, el("label", {}, el("md-checkbox", { "touch-target": "wrapper", "aria-label": t }), el("span", { class: "b-l", text: t }))))),
+    ...quoteEls(c, "conditions"));
+}
+
+function evidenceCard(c, e) {
+  return el("section", { class: "card span" },
+    el("details", { class: "evidence" },
+      el("summary", { class: "l-l" }, el("span", { text: `See organizer rules (${c.evidence.length})` }), icon("expand_more")),
+      el("div", { class: "ebody" },
+        ...c.evidence.map(x => el("div", {},
+          el("p", { class: "quote", text: "“" + x.quote + "”" }),
+          el("p", { class: "b-m var", style: "padding-left:15px;margin-top:4px" },
+            el("a", { href: x.source_id === "B" ? e.event_url : c.source_url, target: "_blank", rel: "noopener", text: x.source_id === "B" ? "Event listing" : "Vendor application" })))),
+        el("p", { class: "b-m var", text: `Checked ${et(c.checked_at)}${c.mode === "saved" ? " (saved check)" : ""}. Menu items still need the organizer's approval.` }))));
+}
+
+function retry(id) { checkOne(id, S.runSeq, true); }
+
+// ---------- snackbar ----------
+function showSnack(msg, action, fn) {
+  const s = $("snack"); clearTimeout(snackTimer);
+  s.replaceChildren(el("span", { class: "b-m", text: msg }), el("md-text-button", { onclick: () => { hideSnack(); fn(); } }, action));
+  s.hidden = false; snackTimer = setTimeout(hideSnack, 6000);
+}
+function hideSnack() { $("snack").hidden = true; }
+
+route();
 loadEvents();
 </script>
 </body>
